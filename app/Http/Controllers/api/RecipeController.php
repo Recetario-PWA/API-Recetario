@@ -4,7 +4,9 @@ namespace App\Http\Controllers\api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Recipe;
+use GuzzleHttp\Promise\Create;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class RecipeController extends Controller
 {
@@ -34,7 +36,67 @@ class RecipeController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        $validator = Validator::make($request->all(), [
+            'title' => "required|string|max:50|unique:recipes,title",
+            'ingredients' => "required|string|max:1000",
+            'instructions' => "required|string|max:1000",
+            'image_path' => "required|string|max:1000",
+            'prep_time' => "required|string|max:15",
+            'servings' => "required|string|max:15",
+        ], [
+            'title.required' => 'El título de la receta es obligatorio.',
+            'title.string' => 'El título debe ser texto válido.',
+            'title.max' => 'El título no puede tener más de 50 caracteres.',
+            'title.unique' => 'Ya existe una receta con este título.',
+
+            'ingredients.required' => 'Debes ingresar los ingredientes.',
+            'ingredients.string' => 'Los ingredientes deben ser texto válido.',
+            'ingredients.max' => 'Los ingredientes no pueden superar los 1000 caracteres.',
+
+            'instructions.required' => 'Debes ingresar las instrucciones de la receta.',
+            'instructions.string' => 'Las instrucciones deben ser texto válido.',
+            'instructions.max' => 'Las instrucciones no pueden superar los 1000 caracteres.',
+
+            'image_path.required' => 'La imagen de la receta es obligatoria.',
+            'image_path.string' => 'La ruta de la imagen debe ser texto válido.',
+            'image_path.max' => 'La ruta de la imagen no puede superar los 1000 caracteres.',
+
+            'prep_time.required' => 'El tiempo de preparación es obligatorio.',
+            'prep_time.string' => 'El tiempo de preparación debe ser texto válido.',
+            'prep_time.max' => 'El tiempo de preparación no puede superar los 15 caracteres.',
+
+            'servings.required' => 'El número de porciones es obligatorio.',
+            'servings.string' => 'Las porciones deben ser texto válido.',
+            'servings.max' => 'El número de porciones no puede superar los 15 caracteres.',
+
+            'user_id.required' => 'El usuario es obligatorio.',
+            'user_id.string' => 'El identificador de usuario debe ser texto válido.',
+            'user_id.max' => 'El identificador de usuario no puede superar los 50 caracteres.',
+            'user_id.exists' => 'El usuario seleccionado no existe en la base de datos.'
+        ]);
+
+        if($validator->fails())
+        {
+            return response()->json([
+                'result' => false,
+                'msg' => "Errores de validación.",
+                'data' => $validator->errors()
+            ]);
+        }
+      $recipe = Recipe::create([
+        'title' => $request->title,
+        'ingredients' => $request->ingredients,
+        'instructions' => $request->instructions,
+        'image_path'    => $request->image_path,
+        'prep_time'     => $request->prep_time,
+        'servings'     => $request->servings,
+        'user_id'     => $request->user()->id,
+      ]);
+      return response()->json([
+           'result' => true,
+           'msg' => "Se registro " . $recipe->title ." de manera correcta.",
+           'data' => $recipe
+       ]);
     }
 
     /**
@@ -61,10 +123,80 @@ class RecipeController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function update(Request $request, int $id)
     {
-        //
+
+        $validator = Validator::make($request->all(), [
+            'title' => "required|string|max:50|unique:recipes,title",
+            'ingredients' => "required|string|max:1000",
+            'instructions' => "required|string|max:1000",
+            'image_path' => "required|string|max:1000",
+            'prep_time' => "required|string|max:15",
+            'servings' => "required|string|max:15",
+        ], [
+            'title.required' => 'El título de la receta es obligatorio.',
+            'title.string' => 'El título debe ser texto válido.',
+            'title.max' => 'El título no puede tener más de 50 caracteres.',
+            'title.unique' => 'Ya existe una receta con este título.',
+
+            'ingredients.required' => 'Debes ingresar los ingredientes.',
+            'ingredients.string' => 'Los ingredientes deben ser texto válido.',
+            'ingredients.max' => 'Los ingredientes no pueden superar los 1000 caracteres.',
+
+            'instructions.required' => 'Debes ingresar las instrucciones de la receta.',
+            'instructions.string' => 'Las instrucciones deben ser texto válido.',
+            'instructions.max' => 'Las instrucciones no pueden superar los 1000 caracteres.',
+
+            'image_path.required' => 'La imagen de la receta es obligatoria.',
+            'image_path.string' => 'La ruta de la imagen debe ser texto válido.',
+            'image_path.max' => 'La ruta de la imagen no puede superar los 1000 caracteres.',
+
+            'prep_time.required' => 'El tiempo de preparación es obligatorio.',
+            'prep_time.string' => 'El tiempo de preparación debe ser texto válido.',
+            'prep_time.max' => 'El tiempo de preparación no puede superar los 15 caracteres.',
+
+            'servings.required' => 'El número de porciones es obligatorio.',
+            'servings.string' => 'Las porciones deben ser texto válido.',
+            'servings.max' => 'El número de porciones no puede superar los 15 caracteres.',
+
+            'user_id.required' => 'El usuario es obligatorio.',
+            'user_id.string' => 'El identificador de usuario debe ser texto válido.',
+            'user_id.max' => 'El identificador de usuario no puede superar los 50 caracteres.',
+            'user_id.exists' => 'El usuario seleccionado no existe en la base de datos.'
+        ]);
+        if($validator->fails())
+        {
+            return response()->json([
+                'result' => false,
+                'msg' => "Errores de validación.",
+                'data' => $validator->errors()
+            ]);
+        }
+
+        $recipe = Recipe::find($id);
+        if($recipe == null){
+            return response()->json([
+                'result' => false,
+                'msg' => "Receta no encontrada.",
+                'data' => null
+            ]);
+        }
+      $recipe = $recipe->update([
+        'title' => $request->title,
+        'ingredients' => $request->ingredients,
+        'instructions' => $request->instructions,
+        'image_path'    => $request->image_path,
+        'prep_time'     => $request->prep_time,
+        'servings'     => $request->servings,
+        'user_id'     => $request->user()->id,
+      ]);
+      return response()->json([
+           'result' => true,
+           'msg' => "Se actualizo " . $recipe->title ." de manera correcta.",
+           'data' => $recipe
+       ]);
     }
+
 
     /**
      * Remove the specified resource from storage.

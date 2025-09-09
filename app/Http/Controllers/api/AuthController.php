@@ -22,7 +22,6 @@ class AuthController extends Controller
         'password'    => 'required|string|min:8|confirmed',
     ],
    [
-            // 🔔 Mensajes personalizados
             'user_name.required' => 'El nombre de usuario es obligatorio.',
             'user_name.unique'   => 'Este nombre de usuario ya está registrado.',
             'user_name.max'      => 'El nombre de usuario no puede exceder los 50 caracteres.',
