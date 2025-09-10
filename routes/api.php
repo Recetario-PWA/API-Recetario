@@ -47,6 +47,7 @@ Route::middleware('auth:sanctum')->group(function(){
 
     Route::prefix('comments')->controller(CommentController::class)->group(function(){
         Route::get('/', 'index');
+        Route::get('history-comments', 'historyComments');
         Route::get('/{id}', 'show')->where('id', '[0-9]+');
         Route::post('/', 'store');
         Route::put('{id}', 'update')->where('id', '[0-9]+');

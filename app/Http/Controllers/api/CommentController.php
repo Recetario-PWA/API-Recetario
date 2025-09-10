@@ -31,6 +31,24 @@ class CommentController extends Controller
         ], 200);
     }
 
+    public function historyComments(Request $request)
+    {
+        $comments = Comment::with(['recipe', 'user'])->where('user_id', $request->user()->id)->get();
+        if($comments->count() <= 0)
+        {
+            return response()->json([
+                'result' => false,
+                'msg' => "No tienes comentarios registrados",
+                'data' => null
+            ], 404);
+        }
+        return response()->json([
+            'result' => true,
+            'msg' => "Comentarios encontrados",
+            'data' => $comments
+        ], 200);
+    }
+
     /**
      * Store a newly created resource in storage.
      */
@@ -81,7 +99,6 @@ class CommentController extends Controller
      */
     public function show(int $id)
     {
-        Log::info($id);
         $comment = Comment::with('user')->find($id);
         if($comment == null)
         {
