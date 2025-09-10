@@ -39,7 +39,7 @@ class CommentController extends Controller
         $validator = Validator::make($request->all(), [
             'info' => "required|string|max:1000",
             'score' => "required|integer|size:5",
-            'recipe_id' => "required|integer|exist:recipes,id",
+            'recipe_id' => "required|integer|exists:recipes,id",
         ], [
             'info.required' => 'El contenido del comentario es obligatorio.',
             'info.string'   => 'El contenido debe ser texto válido.',
@@ -54,7 +54,8 @@ class CommentController extends Controller
             'recipe_id.exists'   => 'La receta seleccionada no existe en la base de datos.'
 
         ]);
-        if($validator->fails())
+
+        if ($validator->fails()) 
         {
             return response()->json([
                 'result' => false,
@@ -62,18 +63,19 @@ class CommentController extends Controller
                 'data' => $validator->errors()
             ]);
         }
-      $comment = Comment::create([
-        'info' => $request->info,
-        'score' => $request->score,
-        'recipe_id' => $request->recipe_id,
-        'user_id'     => $request->user()->id,
-      ]);
-      return response()->json([
-           'result' => true,
-           'msg' => "Se registro " . $comment->title ." de manera correcta.",
-           'data' => $comment
-       ]);
-    }
+        $comment = Comment::create([
+            'content' => $request->info,
+            'score' => $request->score,
+            'recipe_id' => $request->recipe_id,
+            //'user_id'     => $request->user()->id,
+            'user_id'     => $request->user_id,
+        ]);
+        return response()->json([
+            'result' => true,
+            'msg' => "Se registro " . $comment->title ." de manera correcta.",
+            'data' => $comment
+        ]);
+    }   
 
     /**
      * Display the specified resource.
@@ -111,19 +113,16 @@ class CommentController extends Controller
             ]);
         }
         $validator = Validator::make($request->all(), [
-            'info' => "required|string|max:1000",
-            'score' => "required|integer|size:5",
-            'recipe_id' => "required|integer|exist:recipes,id",
+            'info' => "sometimes|string|max:1000",
+            'score' => "sometimes|integer|size:5",
+            'recipe_id' => "sometimes|integer|exist:recipes,id",
         ], [
-            'info.required' => 'El contenido del comentario es obligatorio.',
             'info.string'   => 'El contenido debe ser texto válido.',
             'info.max'      => 'El contenido no puede superar los 1000 caracteres.',
 
-            'score.required' => 'La calificación es obligatoria.',
             'score.integer'  => 'La calificación debe ser un número entero.',
             'score.between'  => 'La calificación debe estar entre 1 y 5.',
 
-            'recipe_id.required' => 'Es obligatorio asociar el comentario a una receta.',
             'recipe_id.integer'  => 'El ID de la receta debe ser un número entero.',
             'recipe_id.exists'   => 'La receta seleccionada no existe en la base de datos.'
 
@@ -136,11 +135,11 @@ class CommentController extends Controller
                 'data' => $validator->errors()
             ]);
         }
-      $comment = $comment->update([
-        'info' => $request->info,
-        'score' => $request->score,
-        'recipe_id' => $request->recipe_id,
-        'user_id'     => $request->user()->id,
+      $comment->update([
+        'content'       => $request->info       ?? $comment->content,
+        'score'      => $request->score      ?? $comment->score,
+        'recipe_id'  => $request->recipe_id  ?? $comment->recipe_id,
+        'user_id'    => $request->user()->id ?? $comment->user_id,
       ]);
       return response()->json([
            'result' => true,

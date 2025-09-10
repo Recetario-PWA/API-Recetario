@@ -42,7 +42,7 @@ class RecipeController extends Controller
             'instructions' => "required|string|max:1000",
             'image_path' => "required|string|max:1000",
             'prep_time' => "required|string|max:15",
-            'servings' => "required|string|max:15",
+            'servings' => "required|integer|max:15",
         ], [
             'title.required' => 'El título de la receta es obligatorio.',
             'title.string' => 'El título debe ser texto válido.',
@@ -66,8 +66,8 @@ class RecipeController extends Controller
             'prep_time.max' => 'El tiempo de preparación no puede superar los 15 caracteres.',
 
             'servings.required' => 'El número de porciones es obligatorio.',
-            'servings.string' => 'Las porciones deben ser texto válido.',
-            'servings.max' => 'El número de porciones no puede superar los 15 caracteres.',
+            'servings.integer' => 'Las porciones deben ser texto válido.',
+            'servings.size' => 'El número de porciones no puede superar los 15 caracteres.',
 
             'user_id.required' => 'El usuario es obligatorio.',
             'user_id.string' => 'El identificador de usuario debe ser texto válido.',
@@ -87,9 +87,9 @@ class RecipeController extends Controller
         'title' => $request->title,
         'ingredients' => $request->ingredients,
         'instructions' => $request->instructions,
-        'image_path'    => $request->image_path,
-        'prep_time'     => $request->prep_time,
-        'servings'     => $request->servings,
+        'image_path' => $request->image_path,
+        'prep_time' => $request->prep_time,
+        'servings' => $request->servings,
         'user_id'     => $request->user()->id,
       ]);
       return response()->json([
@@ -127,12 +127,12 @@ class RecipeController extends Controller
     {
 
         $validator = Validator::make($request->all(), [
-            'title' => "required|string|max:50|unique:recipes,title",
-            'ingredients' => "required|string|max:1000",
-            'instructions' => "required|string|max:1000",
-            'image_path' => "required|string|max:1000",
-            'prep_time' => "required|string|max:15",
-            'servings' => "required|string|max:15",
+            'title' => "sometimes|string|max:50|unique:recipes,title",
+            'ingredients' => "sometimes|string|max:1000",
+            'instructions' => "sometimes|string|max:1000",
+            'image_path' => "sometimes|string|max:1000",
+            'prep_time' => "sometimes|string|max:15",
+            'servings' => "sometimes|string|max:15",
         ], [
             'title.required' => 'El título de la receta es obligatorio.',
             'title.string' => 'El título debe ser texto válido.',
@@ -173,27 +173,26 @@ class RecipeController extends Controller
             ]);
         }
 
-        $recipe = Recipe::find($id);
-        if($recipe == null){
+        $receta = Recipe::find($id);
+        if($receta == null){
             return response()->json([
                 'result' => false,
                 'msg' => "Receta no encontrada.",
                 'data' => null
             ]);
         }
-      $recipe = $recipe->update([
-        'title' => $request->title,
-        'ingredients' => $request->ingredients,
-        'instructions' => $request->instructions,
-        'image_path'    => $request->image_path,
-        'prep_time'     => $request->prep_time,
-        'servings'     => $request->servings,
-        'user_id'     => $request->user()->id,
-      ]);
+        $receta->update([
+            'title'        => $request->title        ?? $receta->title,
+            'ingredients'  => $request->ingredients  ?? $receta->ingredients,
+            'instructions' => $request->instructions ?? $receta->instructions,
+            'image_path'   => $request->image_path   ?? $receta->image_path,
+            'prep_time'    => $request->prep_time    ?? $receta->prep_time,
+            'servings'     => $request->servings     ?? $receta->servings,
+        ]);
       return response()->json([
            'result' => true,
-           'msg' => "Se actualizo " . $recipe->title ." de manera correcta.",
-           'data' => $recipe
+           'msg' => "Se actualizo " . $receta->title ." de manera correcta.",
+           'data' => $receta
        ]);
     }
 

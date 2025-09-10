@@ -18,6 +18,7 @@ class Recipe extends Model
         'image_path',
         'prep_time',
         'servings',
+        'user_id'   
     ];
 
     public function user(): BelongsTo
