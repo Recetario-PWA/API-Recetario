@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\api\AuthController;
 use App\Http\Controllers\api\CommentController;
+use App\Http\Controllers\api\MailController;
 use App\Http\Controllers\api\RecipeController;
 use App\Http\Controllers\api\UserController;
 use App\Models\Recipe;
@@ -21,31 +22,34 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('auth')->controller(AuthController::class)->group(function(){
-    Route::get('register', 'register');
-    Route::get('activation', 'activation');
-    Route::get('login', 'login');
-    Route::get('tfa', 'twoFactionAuthentication');
-    Route::get('about-me', 'aboutMe');
-    Route::get('logout', 'logout');
+    Route::post('register', 'register');
+    Route::post('login', 'login');
+    Route::post('code', 'code');
+    Route::get('about-me', 'aboutMe')->middleware('auth:sanctum');
+    Route::post('logout', 'logout')->middleware('auth:sanctum');
+    Route::get('/email/verify', [MailController::class, 'activateAccount'])->name('activate.account');
+
 });
 
-Route::prefix('user')->controller(UserController::class)->group(function(){
-    Route::put('{id}', 'update')->where('id', '[0-9]+'); 
-    Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
-});
+Route::middleware('auth:sanctum')->group(function(){
+    Route::prefix('user')->controller(UserController::class)->group(function(){
+        Route::put('{id}', 'update')->where('id', '[0-9]+'); 
+        Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+    });
 
-Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
-    Route::get('/', 'index');
-    Route::get('/{id}', 'show')->where('id', '[0-9]+');
-    Route::post('/', 'store');
-    Route::put('{id}', 'update')->where('id', '[0-9]+'); 
-    Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
-});
+    Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
+        Route::get('/', 'index');
+        Route::get('/{id}', 'show')->where('id', '[0-9]+');
+        Route::post('/', 'store');
+        Route::put('{id}', 'update')->where('id', '[0-9]+'); 
+        Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+    });
 
-Route::prefix('comments')->controller(CommentController::class)->group(function(){
-    Route::get('/', 'index');
-    Route::get('/{id}', 'show')->where('id', '[0-9]+');
-    Route::post('/', 'store');
-    Route::put('{id}', 'update')->where('id', '[0-9]+');
-    Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+    Route::prefix('comments')->controller(CommentController::class)->group(function(){
+        Route::get('/', 'index');
+        Route::get('/{id}', 'show')->where('id', '[0-9]+');
+        Route::post('/', 'store');
+        Route::put('{id}', 'update')->where('id', '[0-9]+');
+        Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+    });
 });

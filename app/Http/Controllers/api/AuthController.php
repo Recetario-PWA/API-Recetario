@@ -3,23 +3,29 @@
 namespace App\Http\Controllers\api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\Activation;
+use App\Mail\Code;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+
 
 class AuthController extends Controller
 {
-
    public function register(Request $request)
    {
       $validator = Validator::make($request->all(), [
         'user_name'   => 'required|string|max:50|unique:users,user_name',
         'name'        => 'required|string|max:100',
         'last_name'   => 'required|string|max:100',
-        'gender'      => 'required|in:male,female,other',
+        'gender'      => 'required|in:masculino,femenino,39 tipos de gays',
         'email'       => 'required|email|unique:users,email',
-        'password'    => 'required|string|min:8|confirmed',
+        'password'    => 'required|string|min:8|confirmed|regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/'
     ],
    [
             'user_name.required' => 'El nombre de usuario es obligatorio.',
@@ -42,6 +48,8 @@ class AuthController extends Controller
             'password.required'  => 'La contraseña es obligatoria.',
             'password.min'       => 'La contraseña debe tener al menos 8 caracteres.',
             'password.confirmed' => 'Las contraseñas no coinciden.',
+            'password.regex' => 'La contraseña debe contener al menos una letra mayúscula, una minúscula, un número y un carácter especial.',
+
         ]);
 
       if ($validator->fails()) {
@@ -60,6 +68,14 @@ class AuthController extends Controller
         'email'     => $request->email,
         'password'  => Hash::make($request->password),
       ]);
+              
+      $url = URL::temporarySignedRoute(
+         'activate.account',
+         now()->addMinutes(30),
+         ['email' => $user->email]
+        );
+
+      Mail::to($user->email)->send(new Activation($url, $user->name));
 
       return response()->json([
          'result' => true,
@@ -72,25 +88,32 @@ class AuthController extends Controller
    public function code(Request $request)
    {
       $user = User::where('email', $request->email)->first();
-      if($user == null || $user->code    )
+      if($user == null || !Hash::check($request->code, $user->code))
       {
          return response()->json([
              'result' => false,
-             'msg' => "Credenciales incorrectas.",
+             'msg' => "Código incorrecto.",
              'data' => null
          ]);
       }
-      $token = $request->user()->createToken($request->email);
+        
+      if ($user->currentAccessToken()) {
+         $user->currentAccessToken()->delete();
+      }
+      $token = $user->createToken('token_default')->plainTextToken;
+
+      $user->code = null;
+      $user->save();
       return response()->json([
          'result' => true,
          'msg' => "Sesión iniciada.",
-         'data' => $token
+         'data' => ["token" => $token]
       ]);
    }
    public function login(Request $request)
    {
      $user = User::where('email', $request->email)->first();
-     if($user == null || $user->code    )
+     if($user == null || !Hash::check($request->password, $user->password))
      {
         return response()->json([
             'result' => false,
@@ -98,14 +121,20 @@ class AuthController extends Controller
             'data' => null
         ]);
      }
-     $token = $request->user()->createToken($request->email);
+
+      $twoFactorCode = Str::random(5);
+      $user->code = Hash::make($twoFactorCode);
+      $user->save();
+
+      Mail::to($user->email)->send(new Code($user->name, $twoFactorCode));
+
+
      return response()->json([
         'result' => true,
-        'msg' => "Sesión iniciada.",
-        'data' => $token
+        'msg' => "Se te envió un código de verificación a tu correo.",
+        'data' => null
      ]);
    }
-   
    public function logout(Request $request)
    {
      $user = User::find($request->user()->id);
@@ -123,5 +152,22 @@ class AuthController extends Controller
         'msg' => "Sesión cerrada.",
         'data' => null
      ]);
+   }
+   public function aboutMe(Request $request)
+   {
+      $user = User::find($request->user()->id);
+      if($user == null)
+      {
+         return response()->json([
+            'result' => false,
+            'msg' => "No cuentas con una sesión activa.",
+            'data' => null
+         ]); 
+      }
+      return response()->json([
+         'result' => true,
+         'msg' => "Datos encontrados.",
+         'data' => $user
+      ]); 
    }
 }

@@ -16,11 +16,11 @@ return new class extends Migration
             $table->string('user_name');
             $table->string('name');
             $table->string('last_name');
-            $table->string('gender');
+            $table->enum('gender', ['masculino', 'femenino', '39 tipos de gays']);
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
-            $table->string('code');
+            $table->string('code')->nullable();
             $table->rememberToken();
             $table->timestamps();
         });
