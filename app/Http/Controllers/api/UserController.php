@@ -3,63 +3,75 @@
 namespace App\Http\Controllers\api;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 
 class UserController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
-    }
+   public function update(Request $request)
+   {
+        $user = User::find($request->user()->id);
+        if($user == null){
+            return response()->json([
+                'result' => false,
+                'msg' => "Usuario no existente",
+                'data' => null
+            ], 404);
+        }
+        $validator = Validator::make($request->all(), [
+            'user_name'   => 'sometimes|string|max:50|unique:users,user_name',
+            'name'        => 'sometimes|string|max:100',
+            'last_name'   => 'sometimes|string|max:100',
+            'gender'      => 'sometimes|in:masculino,femenino,39 tipos de gays',
+            'email' => 'sometimes|email|unique:users,email,' . $user->id,
+            'password'    => 'sometimes|string|min:8|regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/'
+    ],
+   [
+            'user_name.unique'   => 'Este nombre de usuario ya está registrado.',
+            'user_name.max'      => 'El nombre de usuario no puede exceder los 50 caracteres.',
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
+            'name.max'           => 'El nombre no puede exceder los 100 caracteres.',
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
+            'last_name.max'      => 'El apellido no puede exceder los 100 caracteres.',
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        //
-    }
+            'gender.in'          => 'El género debe ser masculino, femenino u otro.',
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
+            'email.email'        => 'El correo electrónico no tiene un formato válido.',
+            'email.unique'       => 'Este correo electrónico ya está registrado.',
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
+            'password.min'       => 'La contraseña debe tener al menos 8 caracteres.',
+            'password.regex' => 'La contraseña debe contener al menos una letra mayúscula, una minúscula, un número y un carácter especial.',
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
-    }
+        ]);
+
+      if ($validator->fails()) {
+        return response()->json([
+         'result' => false,
+         'msg' => "Errores de validación.",
+         'data' => $validator->errors()
+        ], 422);
+      }
+
+      $user->update([
+            'user_name' => $request->user_name ?? $user->user_name,
+            'name'      => $request->name ?? $user->name,
+            'last_name' => $request->last_name ?? $user->last_name,
+            'gender'    => $request->gender ?? $user->gender,
+            'email'     => $request->email ?? $user->email,
+            'password'  => $request->filled('password') 
+                     ? Hash::make($request->password) 
+                     : $user->password,
+        ]);
+              
+
+      return response()->json([
+         'result' => true,
+         'msg' => "Datos actualizados de forma exitosa.",
+         'data' => $user
+      ], 200);
+
+
+   }
 }

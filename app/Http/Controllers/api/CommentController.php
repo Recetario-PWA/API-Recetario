@@ -22,13 +22,13 @@ class CommentController extends Controller
                 'result' => false,
                 'msg' => "No hay comentarios registrados",
                 'data' => null
-            ]);
+            ], 404);
         }
         return response()->json([
             'result' => true,
             'msg' => "Comentarios encontrados",
             'data' => $comments
-        ]);
+        ], 200);
     }
 
     /**
@@ -61,20 +61,19 @@ class CommentController extends Controller
                 'result' => false,
                 'msg' => "Errores de validación.",
                 'data' => $validator->errors()
-            ]);
+            ], 422);
         }
         $comment = Comment::create([
             'content' => $request->info,
             'score' => $request->score,
             'recipe_id' => $request->recipe_id,
-            //'user_id'     => $request->user()->id,
-            'user_id'     => $request->user_id,
+            'user_id'     => $request->user()->id,
         ]);
         return response()->json([
             'result' => true,
             'msg' => "Se registro " . $comment->title ." de manera correcta.",
             'data' => $comment
-        ]);
+        ], 200);
     }   
 
     /**
@@ -90,13 +89,13 @@ class CommentController extends Controller
                 'result' => false,
                 'msg' => "Comentario no encontrado.",
                 'data' => null
-            ]);
+            ], 404);
         }
         return response()->json([
             'result' => true,
             'msg' => "Comentario encontrado.",
             'data' => $comment
-        ]);
+        ], 200);
     }
 
     /**
@@ -110,7 +109,7 @@ class CommentController extends Controller
                 'result' => false,
                 'msg' => "Comentario no existente.",
                 'data' => null
-            ]);
+            ], 404);
         }
         $validator = Validator::make($request->all(), [
             'info' => "sometimes|string|max:1000",
@@ -133,7 +132,7 @@ class CommentController extends Controller
                 'result' => false,
                 'msg' => "Errores de validación.",
                 'data' => $validator->errors()
-            ]);
+            ], 422);
         }
       $comment->update([
         'content'       => $request->info       ?? $comment->content,
@@ -145,7 +144,7 @@ class CommentController extends Controller
            'result' => true,
            'msg' => "Se actualizo " . $comment->title ." de manera correcta.",
            'data' => $comment
-       ]);
+       ], 200);
     }
 
     /**
@@ -160,13 +159,13 @@ class CommentController extends Controller
                 'result' => false,
                 'msg' => "Comentario no encontrado.",
                 'data' => null
-            ]);
+            ], 404);
         }
         $comment->delete();
         return response()->json([
             'result' => true,
             'msg' => "Comentario eliminado.",
             'data' => null
-        ]);
+        ], 200);
     }
 }

@@ -22,13 +22,13 @@ class RecipeController extends Controller
                 'result' => false,
                 'msg' => "Aún no hay recetas registradas.",
                 'data' => null
-            ]);
+            ], 404);
         }
         return response()->json([
             'result' => true,
             'msg' => "Recetas encontradas.",
             'data' => $recipes
-        ]);
+        ], 200);
     }
 
     /**
@@ -81,7 +81,7 @@ class RecipeController extends Controller
                 'result' => false,
                 'msg' => "Errores de validación.",
                 'data' => $validator->errors()
-            ]);
+            ], 422);
         }
       $recipe = Recipe::create([
         'title' => $request->title,
@@ -96,7 +96,7 @@ class RecipeController extends Controller
            'result' => true,
            'msg' => "Se registro " . $recipe->title ." de manera correcta.",
            'data' => $recipe
-       ]);
+       ], 201);
     }
 
     /**
@@ -111,13 +111,13 @@ class RecipeController extends Controller
                 'result' => false,
                 'msg' => "Receta no existente.",
                 'data' => null
-            ]);
+            ], 422);
         }
         return response()->json([
             'result' => true,
             'msg' => "Receta encontrada.",
             'data' => $recipe
-        ]);
+        ], 200);
     }
 
     /**
@@ -170,7 +170,7 @@ class RecipeController extends Controller
                 'result' => false,
                 'msg' => "Errores de validación.",
                 'data' => $validator->errors()
-            ]);
+            ], 422);
         }
 
         $receta = Recipe::find($id);
@@ -179,7 +179,7 @@ class RecipeController extends Controller
                 'result' => false,
                 'msg' => "Receta no encontrada.",
                 'data' => null
-            ]);
+            ], 404);
         }
         $receta->update([
             'title'        => $request->title        ?? $receta->title,
@@ -193,7 +193,7 @@ class RecipeController extends Controller
            'result' => true,
            'msg' => "Se actualizo " . $receta->title ." de manera correcta.",
            'data' => $receta
-       ]);
+       ], 200);
     }
 
 
@@ -210,13 +210,13 @@ class RecipeController extends Controller
                 'result' => false,
                 'msg' => "Receta no encontrada.",
                 'data' => null
-            ]);
+            ], 404);
         }
         $recipe->delete();
         return response()->json([
             'result' => true,
             'msg' => "Se elimino la receta " . $recipe->title . ".",
             'data' => null
-        ]);
+        ], 200);
     }
 }

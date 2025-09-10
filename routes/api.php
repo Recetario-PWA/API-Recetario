@@ -33,7 +33,7 @@ Route::prefix('auth')->controller(AuthController::class)->group(function(){
 
 Route::middleware('auth:sanctum')->group(function(){
     Route::prefix('user')->controller(UserController::class)->group(function(){
-        Route::put('{id}', 'update')->where('id', '[0-9]+'); 
+        Route::put('/', 'update');
         Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
     });
 

@@ -81,7 +81,7 @@ class AuthController extends Controller
          'result' => true,
          'msg' => "Registro exitoso, activa tu cuenta " . $user->name . ".",
          'data' => $user
-      ]);
+      ], 201);
 
 
    }
@@ -94,7 +94,7 @@ class AuthController extends Controller
              'result' => false,
              'msg' => "Código incorrecto.",
              'data' => null
-         ]);
+         ], 404);
       }
         
       if ($user->currentAccessToken()) {
@@ -108,7 +108,7 @@ class AuthController extends Controller
          'result' => true,
          'msg' => "Sesión iniciada.",
          'data' => ["token" => $token]
-      ]);
+      ], 200);
    }
    public function login(Request $request)
    {
@@ -119,7 +119,7 @@ class AuthController extends Controller
             'result' => false,
             'msg' => "Credenciales incorrectas.",
             'data' => null
-        ]);
+        , 404]);
      }
 
       $twoFactorCode = Str::random(5);
@@ -133,7 +133,7 @@ class AuthController extends Controller
         'result' => true,
         'msg' => "Se te envió un código de verificación a tu correo.",
         'data' => null
-     ]);
+     ], 200);
    }
    public function logout(Request $request)
    {
@@ -144,14 +144,14 @@ class AuthController extends Controller
             'result' => false,
             'msg' => "Sesión no existente.",
             'data' => null
-        ]);
+        ], 404);
      }
      $user->tokens()->delete();
      return response()->json([
         'result' => true,
         'msg' => "Sesión cerrada.",
         'data' => null
-     ]);
+     ], 200);
    }
    public function aboutMe(Request $request)
    {
@@ -162,12 +162,12 @@ class AuthController extends Controller
             'result' => false,
             'msg' => "No cuentas con una sesión activa.",
             'data' => null
-         ]); 
+         ], 404); 
       }
       return response()->json([
          'result' => true,
          'msg' => "Datos encontrados.",
          'data' => $user
-      ]); 
+      ], 200); 
    }
 }
