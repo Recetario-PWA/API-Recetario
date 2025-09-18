@@ -119,7 +119,7 @@ class AuthController extends Controller
             'result' => false,
             'msg' => "Credenciales incorrectas.",
             'data' => null
-        , 404]);
+        ], 404);
      }
 
       $twoFactorCode = Str::random(5);
