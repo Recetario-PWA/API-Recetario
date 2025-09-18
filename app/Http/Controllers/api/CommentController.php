@@ -56,7 +56,7 @@ class CommentController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'info' => "required|string|max:1000",
-            'score' => "required|integer|size:5",
+            'score' => 'required|integer|min:1|max:5',
             'recipe_id' => "required|integer|exists:recipes,id",
         ], [
             'info.required' => 'El contenido del comentario es obligatorio.',
@@ -130,7 +130,7 @@ class CommentController extends Controller
         }
         $validator = Validator::make($request->all(), [
             'info' => "sometimes|string|max:1000",
-            'score' => "sometimes|integer|size:5",
+            'score' => 'required|integer|min:1|max:5',
             'recipe_id' => "sometimes|integer|exist:recipes,id",
         ], [
             'info.string'   => 'El contenido debe ser texto válido.',
