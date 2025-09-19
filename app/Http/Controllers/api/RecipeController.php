@@ -15,7 +15,7 @@ class RecipeController extends Controller
      */
     public function index()
     {
-        $recipes = Recipe::with(['user', 'comments'])->get();
+        $recipes = Recipe::with(['user', 'comments.user'])->get();
         if($recipes->count() <= 0)
         {
             return response()->json([
@@ -104,7 +104,7 @@ class RecipeController extends Controller
      */
     public function show(int $id)
     {
-        $recipe = Recipe::with(['user', 'comments'])->find($id);
+        $recipe = Recipe::with(['user', 'comments.user'])->find($id);
         if($recipe == null)
         {
             return response()->json([
