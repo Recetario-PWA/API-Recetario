@@ -38,6 +38,7 @@ Route::middleware('auth:sanctum')->group(function(){
     });
 
     Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
+        Route::get('favorites', 'favorites');
         Route::get('/', 'index');
         Route::get('/{id}', 'show')->where('id', '[0-9]+');
         Route::post('/', 'store');

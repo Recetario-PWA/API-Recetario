@@ -219,4 +219,35 @@ class RecipeController extends Controller
             'data' => null
         ], 200);
     }
+
+    public function favorites(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'favorites' => "sometimes|array",
+            'favorites.*' => "sometimes|integer|exists:recipes,id"
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                'result' => false,
+                'msg' => "Datos no validos",
+                'data' => $validator->errors()
+            ], 401); 
+        }
+
+        $favorites = Recipe::whereIn('id', $request->favorites)->get();
+
+        if(count($favorites) <= 0){
+            return response()->json([
+                'result' => false,
+                'msg' => "No cuentas con favoritos",
+                'data' => null
+            ], 404);
+        }
+        return response()->json([
+            'result' => true,
+            'msg' => "Tus favoritos",
+            'data' => $favorites
+        ], 200);
+    }
 }
