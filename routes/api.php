@@ -3,12 +3,15 @@
 use App\Http\Controllers\api\AuthController;
 use App\Http\Controllers\api\CommentController;
 use App\Http\Controllers\api\MailController;
+use App\Http\Controllers\api\NotificationController;
 use App\Http\Controllers\api\RecipeController;
 use App\Http\Controllers\api\UserController;
 use App\Models\Recipe;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /*
 |--------------------------------------------------------------------------
@@ -32,6 +35,9 @@ Route::prefix('auth')->controller(AuthController::class)->group(function(){
 });
 
 Route::middleware('auth:sanctum')->group(function(){
+
+    Broadcast::routes();
+    
     Route::prefix('user')->controller(UserController::class)->group(function(){
         Route::put('/', 'update');
         Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
@@ -39,6 +45,7 @@ Route::middleware('auth:sanctum')->group(function(){
 
     Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
         Route::get('favorites', 'favorites');
+        Route::get('user-recipes', 'userRecipes');
         Route::get('/', 'index');
         Route::get('/{id}', 'show')->where('id', '[0-9]+');
         Route::post('/', 'store');
@@ -53,5 +60,11 @@ Route::middleware('auth:sanctum')->group(function(){
         Route::post('/', 'store');
         Route::put('{id}', 'update')->where('id', '[0-9]+');
         Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+    });
+
+    Route::prefix('notifications')->controller(NotificationController::class)->group(function() {
+        Route::get('/', [NotificationController::class, 'index']);
+        Route::post('/{id}/read', [NotificationController::class, 'markAsRead']);
+        Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
     });
 });

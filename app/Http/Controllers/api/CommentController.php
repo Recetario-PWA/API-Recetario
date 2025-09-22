@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\api;
 
+use App\Events\newComment;
 use App\Http\Controllers\Controller;
 use App\Models\Comment;
+use App\Notifications\CommentNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -87,6 +89,15 @@ class CommentController extends Controller
             'recipe_id' => $request->recipe_id,
             'user_id'     => $request->user()->id,
         ]);
+
+        $recipeOwner = $comment->recipe->user;
+
+        //ENVIAR NOTIFICACION A LA BD
+        $recipeOwner->notify(new CommentNotification($comment));
+
+        //ENVIAR POR WEBSOCKET
+        broadcast(new newComment($comment))->toOthers();
+
         return response()->json([
             'result' => true,
             'msg' => "Se registro " . $comment->title ." de manera correcta.",

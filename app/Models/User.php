@@ -52,4 +52,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Recipe::class);
     }
+
+    public function broadcastsAs($event)
+    {
+        return 'App.Models.User.' . $this->id;
+    }
 }

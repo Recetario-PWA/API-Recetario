@@ -88,7 +88,7 @@ class RecipeController extends Controller
         'ingredients' => $request->ingredients,
         'instructions' => $request->instructions,
         'image_path' => $request->image_path,
-        'prep_time' => $request->prep_time,
+        'prep_time' => $request->prep_time . ' min',
         'servings' => $request->servings,
         'user_id'     => $request->user()->id,
       ]);
@@ -186,7 +186,7 @@ class RecipeController extends Controller
             'ingredients'  => $request->ingredients  ?? $receta->ingredients,
             'instructions' => $request->instructions ?? $receta->instructions,
             'image_path'   => $request->image_path   ?? $receta->image_path,
-            'prep_time'    => $request->prep_time    ?? $receta->prep_time,
+            'prep_time' => $request->prep_time ? $request->prep_time . ' min' : $receta->prep_time,
             'servings'     => $request->servings     ?? $receta->servings,
         ]);
       return response()->json([
@@ -248,6 +248,24 @@ class RecipeController extends Controller
             'result' => true,
             'msg' => "Tus favoritos",
             'data' => $favorites
+        ], 200);
+    }
+
+    public function userRecipes (Request $request) {
+        $recipes = Recipe::with(['user', 'comments.user'])->where('user_id', $request->user()->id)->get();
+        
+        if ($recipes->count() <= 0) {
+            return response()->json([
+                'result' => false,
+                'msg' => "Aún no hay recetas registradas.",
+                'data' => null
+            ], 404);
+        }
+
+        return response()->json([
+            'result' => true,
+            'msg' => "Recetas encontradas.",
+            'data' => $recipes
         ], 200);
     }
 }
