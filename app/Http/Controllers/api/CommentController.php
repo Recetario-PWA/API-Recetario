@@ -93,10 +93,14 @@ class CommentController extends Controller
         $recipeOwner = $comment->recipe->user;
 
         //ENVIAR NOTIFICACION A LA BD
-        $recipeOwner->notify(new CommentNotification($comment));
+        if ($request->user()->id !== $recipeOwner->id) {
+            $recipeOwner->notify(new CommentNotification($comment));
+        }
 
         //ENVIAR POR WEBSOCKET
-        broadcast(new newComment($comment))->toOthers();
+        if ($request->user()->id !== $recipeOwner->id) {
+            broadcast(new newComment($comment))->toOthers();
+        }
 
         return response()->json([
             'result' => true,

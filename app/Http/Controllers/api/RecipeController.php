@@ -235,8 +235,8 @@ class RecipeController extends Controller
             ], 401); 
         }
 
-        $favorites = Recipe::whereIn('id', $request->favorites)->get();
-
+        $favorites = Recipe::with(['user', 'comments.user'])->whereIn('id', $request->favorites)->get();
+        
         if(count($favorites) <= 0){
             return response()->json([
                 'result' => false,

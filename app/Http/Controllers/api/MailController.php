@@ -22,12 +22,12 @@ class MailController extends Controller
             return view('mails.error', ['message' => 'Usuario no encontrado.']);
         }
 
-        if ($user->account_verification !== null) {
+        if ($user->email_verified_at !== null) {
             return view('mails.already_activated', ['message' => 'La cuenta ya fue activada anteriormente.']);
         }
 
         $user->update([
-            'account_verification' => Carbon::now(),
+            'email_verified_at' => Carbon::now(),
         ]);
 
         return view('mails.success', ['message' => 'Cuenta activada exitosamente.']);
