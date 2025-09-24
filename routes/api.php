@@ -7,6 +7,7 @@ use App\Http\Controllers\api\NotificationController;
 use App\Http\Controllers\api\RecipeController;
 use App\Http\Controllers\api\UserController;
 use App\Models\Recipe;
+use App\Services\BeamsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Log;
@@ -37,6 +38,10 @@ Route::prefix('auth')->controller(AuthController::class)->group(function(){
 Route::middleware('auth:sanctum')->group(function(){
 
     Broadcast::routes();
+    Route::post('/beams-auth', function (Request $request, BeamsService $beams) {
+        $user = $request->user();
+        return $beams->generateToken((string) $user->id);
+    });
     
     Route::prefix('user')->controller(UserController::class)->group(function(){
         Route::put('/', 'update');

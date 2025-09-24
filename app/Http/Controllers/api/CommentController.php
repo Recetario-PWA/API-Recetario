@@ -6,6 +6,7 @@ use App\Events\newComment;
 use App\Http\Controllers\Controller;
 use App\Models\Comment;
 use App\Notifications\CommentNotification;
+use App\Services\BeamsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -54,7 +55,7 @@ class CommentController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request,  BeamsService $beams)
     {
         $validator = Validator::make($request->all(), [
             'info' => "required|string|max:1000",
@@ -100,6 +101,15 @@ class CommentController extends Controller
         //ENVIAR POR WEBSOCKET
         if ($request->user()->id !== $recipeOwner->id) {
             broadcast(new newComment($comment))->toOthers();
+        }
+
+        if ($request->user()->id !== $recipeOwner->id) {
+            $beams->sendToUser(
+                (string) $comment->recipe->user->id,
+                "Nuevo comentario en tu receta",
+                "{$request->user()->name} comentó: {$comment->content}",
+                "/recipes/{$comment->recipe->id}"
+            );
         }
 
         return response()->json([
