@@ -93,15 +93,6 @@ class RecipeController extends Controller
         $filename = $footName . '_' . uniqid() . '.' . $extension;
 
         $path = $file->storeAs('food', $filename, 'digitalocean');
-        if (!$path) {
-            // This indicates the file upload to DigitalOcean failed.
-            // Check your config/network/permissions.
-            return response()->json([
-                'result' => false,
-                'msg' => "El archivo no se pudo subir a DigitalOcean. Revise la configuración.",
-                'data' => []
-            ], 500);
-        }
         $url = Storage::disk('digitalocean')->url($path);
 
         $recipe = Recipe::create([
