@@ -60,7 +60,7 @@ Route::middleware('auth:sanctum')->group(function(){
         Route::get('history-comments', 'historyComments');
         Route::get('/{id}', 'show')->where('id', '[0-9]+');
         Route::post('/', 'store');
-        Route::post('{id}', 'update')->where('id', '[0-9]+');
+        Route::put('{id}', 'update')->where('id', '[0-9]+');
         Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
     });
 
