@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Log;
 use Pusher\PushNotifications\PushNotifications;
 
 class BeamsService
@@ -12,34 +13,31 @@ class BeamsService
     {
         $this->beamsClient = new PushNotifications([
             "instanceId" => config('services.beams.instance_id'),
-            "secretKey"  => config('services.beams.secret_key'),
+            "secretKey" => config('services.beams.secret_key'),
         ]);
     }
 
     /**
-     * Genera un token para autenticar al usuario con Beams.
-     */
-    public function generateToken(string $userId): array
-    {
-        return $this->beamsClient->generateToken($userId);
-    }
-
-    /**
-     * Envía notificación a un usuario autenticado
+     * Envía notificación a un usuario específico usando "interest"
      */
     public function sendToUser(string $userId, string $title, string $body, string $url = '/')
     {
-        return $this->beamsClient->publishToUsers(
-            [$userId],
-            [
-                "web" => [
-                    "notification" => [
-                        "title"      => $title,
-                        "body"       => $body,
-                        "deep_link"  => $url,
-                    ]
+        $payload = [
+            "web" => [
+                "notification" => [
+                    "title" => $title,
+                    "body" => $body,
+                    "deep_link" => $url,
+                    "icon" => 'https://mirecetariotest.web.app/assets/icons/icon-192x192.png'
                 ]
             ]
+        ];
+
+        $response = $this->beamsClient->publishToInterests(
+            ["user-{$userId}"],
+            $payload
         );
+
+        return $response;
     }
 }

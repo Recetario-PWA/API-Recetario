@@ -103,13 +103,37 @@ class CommentController extends Controller
             broadcast(new newComment($comment))->toOthers();
         }
 
+        //PUSH NOTIFICATIONS
         if ($request->user()->id !== $recipeOwner->id) {
-            $beams->sendToUser(
-                (string) $comment->recipe->user->id,
-                "Nuevo comentario en tu receta",
-                "{$request->user()->name} comentó: {$comment->content}",
-                "/recipes/{$comment->recipe->id}"
-            );
+            $deepLink = "https://mirecetariotest.web.app/recipe-detail/{$comment->recipe->id}?commentId={$comment->id}";
+            
+            Log::info('Enviando notificación Beams', [
+                'from_user_id' => $request->user()->id,
+                'to_user_id' => $recipeOwner->id,
+                'recipe_id' => $comment->recipe->id,
+                'comment_id' => $comment->id,
+                'deep_link' => $deepLink
+            ]);
+            
+            try {
+                $response = $beams->sendToUser(
+                    (string) $recipeOwner->id,
+                    "🍽️ Nuevo comentario en tu receta {$comment->recipe->title}",
+                    "{$request->user()->user_name} comentó: {$comment->content}",
+                    $deepLink
+                );
+                
+                Log::info('Beams notification sent successfully', [
+                    'to_user_id' => $recipeOwner->id,
+                    'beams_response' => $response
+                ]);
+                
+            } catch (\Exception $e) {
+                Log::error('Error enviando notificación Beams', [
+                    'to_user_id' => $recipeOwner->id,
+                    'error' => $e->getMessage()
+                ]);
+            }
         }
 
         return response()->json([

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\api\AuthController;
+use App\Http\Controllers\api\BeamsAuthController;
 use App\Http\Controllers\api\CommentController;
 use App\Http\Controllers\api\MailController;
 use App\Http\Controllers\api\NotificationController;
@@ -38,11 +39,7 @@ Route::prefix('auth')->controller(AuthController::class)->group(function(){
 Route::middleware('auth:sanctum')->group(function(){
 
     Broadcast::routes();
-    Route::post('/beams-auth', function (Request $request, BeamsService $beams) {
-        $user = $request->user();
-        return $beams->generateToken((string) $user->id);
-    });
-    
+
     Route::prefix('user')->controller(UserController::class)->group(function(){
         Route::put('/', 'update');
         Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
