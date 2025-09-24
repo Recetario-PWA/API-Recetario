@@ -20,10 +20,11 @@ class UserSeeder extends Seeder
                 'name' => 'John',
                 'last_name' => 'Doe',
                 'gender' => 'masculino',
-                'email' => 'john@example.com',
+                'email' => 'deitachicuervo@gmail.com',
                 'password' => Hash::make('password123'),
                 'created_at' => now(),
                 'updated_at' => now(),
+                'email_verified_at' => now(),
             ],
             [
                 'user_name' => 'maria_cook',
@@ -33,7 +34,9 @@ class UserSeeder extends Seeder
                 'email' => 'maria@example.com',
                 'password' => Hash::make('password123'),
                 'created_at' => now(),
-                'updated_at' => now(),
+                'updated_at' => now(), 
+                'email_verified_at' => now(),
+
             ],
             [
                 'user_name' => 'veggie_lover',
@@ -44,6 +47,7 @@ class UserSeeder extends Seeder
                 'password' => Hash::make('password123'),
                 'created_at' => now(),
                 'updated_at' => now(),
+                'email_verified_at' => now(),
             ],
         ]);
 

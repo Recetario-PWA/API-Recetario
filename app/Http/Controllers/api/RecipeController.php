@@ -7,6 +7,7 @@ use App\Models\Recipe;
 use GuzzleHttp\Promise\Create;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Storage;
 
 class RecipeController extends Controller
 {
@@ -85,19 +86,20 @@ class RecipeController extends Controller
             ], 422);
         }
         
-        $footName = preg_replace('/\s+/', '_', strtolower($pet->name));
+        $footName = preg_replace('/\s+/', '_', strtolower($request->title));
 
         $file = $request->file('photo');
         $extension = $file->getClientOriginalExtension();
         $filename = $footName . '_' . uniqid() . '.' . $extension;
 
         $path = $file->storeAs('food', $filename, 'digitalocean');
-        
+        $url = Storage::disk('digitalocean')->url($path);
+
         $recipe = Recipe::create([
         'title' => $request->title,
         'ingredients' => $request->ingredients,
         'instructions' => $request->instructions,
-        'image_path' => $path,
+        'image_path' => $url,
         'prep_time' => $request->prep_time . ' min',
         'servings' => $request->servings,
         'user_id'     => $request->user()->id,
