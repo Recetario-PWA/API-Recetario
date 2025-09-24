@@ -40,7 +40,7 @@ class RecipeController extends Controller
             'title' => "required|string|max:50|unique:recipes,title",
             'ingredients' => "required|string|max:1000",
             'instructions' => "required|string|max:1000",
-            'image_path' => "required|string|max:1000",
+            'photo' => 'required|image|mimes:jpeg,png,jpg,webp,svg|max:2048',
             'prep_time' => "required|string|max:15",
             'servings' => "required|integer|max:15",
         ], [
@@ -57,9 +57,10 @@ class RecipeController extends Controller
             'instructions.string' => 'Las instrucciones deben ser texto válido.',
             'instructions.max' => 'Las instrucciones no pueden superar los 1000 caracteres.',
 
-            'image_path.required' => 'La imagen de la receta es obligatoria.',
-            'image_path.string' => 'La ruta de la imagen debe ser texto válido.',
-            'image_path.max' => 'La ruta de la imagen no puede superar los 1000 caracteres.',
+            'photo.required' => 'La imagen de la receta es obligatoria.',
+            'photo.image' => 'Necesita ser una imagen.',
+            'photo.mimes' => 'La imagen debe ser: jpeg,png,jpg,webp o svg.',
+            'photo.max' => 'La imagen debe pesar igual o menos que 2048.',
 
             'prep_time.required' => 'El tiempo de preparación es obligatorio.',
             'prep_time.string' => 'El tiempo de preparación debe ser texto válido.',
@@ -83,15 +84,25 @@ class RecipeController extends Controller
                 'data' => $validator->errors()
             ], 422);
         }
-      $recipe = Recipe::create([
+        
+        $footName = preg_replace('/\s+/', '_', strtolower($pet->name));
+
+        $file = $request->file('photo');
+        $extension = $file->getClientOriginalExtension();
+        $filename = $footName . '_' . uniqid() . '.' . $extension;
+
+        $path = $file->storeAs('food', $filename, 'digitalocean');
+        
+        $recipe = Recipe::create([
         'title' => $request->title,
         'ingredients' => $request->ingredients,
         'instructions' => $request->instructions,
-        'image_path' => $request->image_path,
+        'image_path' => $path,
         'prep_time' => $request->prep_time . ' min',
         'servings' => $request->servings,
         'user_id'     => $request->user()->id,
       ]);
+
       return response()->json([
            'result' => true,
            'msg' => "Se registro " . $recipe->title ." de manera correcta.",
