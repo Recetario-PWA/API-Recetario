@@ -51,7 +51,7 @@ Route::middleware('auth:sanctum')->group(function(){
         Route::get('/', 'index');
         Route::get('/{id}', 'show')->where('id', '[0-9]+');
         Route::post('/', 'store');
-        Route::put('{id}', 'update')->where('id', '[0-9]+'); 
+        Route::post('{id}', 'update')->where('id', '[0-9]+'); 
         Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
     });
 
