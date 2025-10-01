@@ -28,7 +28,7 @@ class BeamsService
                     "title" => $title,
                     "body" => $body,
                     "deep_link" => $url,
-                    "icon" => 'https://mirecetariotest.web.app/assets/icons/icon-192x192.png'
+                    "icon" => 'https://iceli.site/assets/icons/icon-192x192.png'
                 ]
             ]
         ];

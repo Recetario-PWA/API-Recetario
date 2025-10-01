@@ -105,7 +105,7 @@ class CommentController extends Controller
 
         //PUSH NOTIFICATIONS
         if ($request->user()->id !== $recipeOwner->id) {
-            $deepLink = "https://mirecetariotest.web.app/recipe-detail/{$comment->recipe->id}?commentId={$comment->id}";
+            $deepLink = "https://iceli.site/recipe-detail/{$comment->recipe->id}?commentId={$comment->id}";
             
             Log::info('Enviando notificación Beams', [
                 'from_user_id' => $request->user()->id,
