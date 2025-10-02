@@ -41,7 +41,7 @@ class Activation extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'mails.Account_activation',
+            view: 'mails.account_activation',
         );
     }
 
