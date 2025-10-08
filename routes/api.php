@@ -30,6 +30,7 @@ Route::prefix('auth')->controller(AuthController::class)->group(function(){
     Route::post('register', 'register');
     Route::post('login', 'login');
     Route::post('code', 'code');
+    Route::post('resend-code', 'reSendCode');
     Route::get('about-me', 'aboutMe')->middleware('auth:sanctum');
     Route::post('logout', 'logout')->middleware('auth:sanctum');
     Route::get('/email/verify', [MailController::class, 'activateAccount'])->name('activate.account');

@@ -110,6 +110,32 @@ class AuthController extends Controller
          'data' => ["token" => $token]
       ], 200);
    }
+
+   public function reSendCode(Request $request)
+   {
+      $user = User::where('email', $request->email)->first();
+      if(!$user)
+      {
+         return response()->json([
+             'result' => false,
+             'msg' => "Usuario no existente.",
+             'data' => null
+         ], 404);
+      }
+
+      $twoFactorCode = Str::random(5);
+      $user->code = Hash::make($twoFactorCode);
+      $user->save();
+
+      Mail::to($user->email)->send(new Code($user->name, $twoFactorCode));
+      
+      return response()->json([
+         'result' => true,
+         'msg' => "Código reenviado.",
+         'data' => ["token" => $token]
+      ], 200);
+   }
+
    public function login(Request $request)
    {
      $user = User::where('email', $request->email)->first();
