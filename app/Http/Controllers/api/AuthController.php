@@ -114,7 +114,7 @@ class AuthController extends Controller
    public function reSendCode(Request $request)
    {
       $user = User::where('email', $request->email)->first();
-      if(!$user)
+      if($user == null)
       {
          return response()->json([
              'result' => false,
