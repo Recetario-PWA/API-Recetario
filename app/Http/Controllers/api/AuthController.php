@@ -132,7 +132,6 @@ class AuthController extends Controller
       return response()->json([
          'result' => true,
          'msg' => "Código reenviado.",
-         'data' => ["token" => $token]
       ], 200);
    }
 
