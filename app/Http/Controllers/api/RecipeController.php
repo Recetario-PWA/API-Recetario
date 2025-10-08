@@ -140,7 +140,7 @@ class RecipeController extends Controller
     {
 
         $validator = Validator::make($request->all(), [
-            'title' => "sometimes|string|max:50|unique:recipes,title, $request->title",
+            'title' => "sometimes|string|max:50|unique:recipes,title,{$id},id",
             'ingredients' => "sometimes|string|max:1000",
             'instructions' => "sometimes|string|max:1000",
             'photo' => 'required|image|mimes:jpeg,png,jpg,webp,svg|max:22048',
