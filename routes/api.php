@@ -37,7 +37,7 @@ Route::prefix('auth')->controller(AuthController::class)->group(function(){
 
 });
 
-Route::middleware('auth:sanctum')->group(function(){
+Route::middleware(['auth:sanctum', 'role:1,3'])->group(function(){
 
     Broadcast::routes();
 
@@ -71,3 +71,34 @@ Route::middleware('auth:sanctum')->group(function(){
         Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
     });
 });
+Route::middleware(['auth:sanctum', 'role:2'])->group(function(){
+
+    Broadcast::routes();
+
+    Route::prefix('user')->controller(UserController::class)->group(function(){
+        Route::put('/', 'update');
+        Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+        Route::post('role-update-request', 'roleUpdateRequest');
+    });
+
+    Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
+        Route::get('favorites', 'favorites');
+        Route::get('user-recipes', 'userRecipes');
+        Route::get('/', 'index');
+        Route::get('/{id}', 'show')->where('id', '[0-9]+');
+    });
+
+    Route::prefix('comments')->controller(CommentController::class)->group(function(){
+        Route::get('/', 'index');
+        Route::get('history-comments', 'historyComments');
+        Route::get('/{id}', 'show')->where('id', '[0-9]+');
+    });
+
+    Route::prefix('notifications')->controller(NotificationController::class)->group(function() {
+        Route::get('/', [NotificationController::class, 'index']);
+        Route::post('/{id}/read', [NotificationController::class, 'markAsRead']);
+        Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
+    });
+});
+
+

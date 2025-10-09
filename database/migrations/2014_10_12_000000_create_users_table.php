@@ -22,7 +22,7 @@ return new class extends Migration
             $table->string('password');
             $table->string('code')->nullable();
             
-            $table->unsignedBigInteger('rol_id');
+            $table->unsignedBigInteger('rol_id')->default(2);
             $table->foreign('rol_id')->references('id')->on('rols');
             $table->rememberToken();
             $table->timestamps();

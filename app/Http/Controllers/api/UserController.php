@@ -12,6 +12,7 @@ class UserController extends Controller
 {
    public function update(Request $request)
    {
+
         $user = User::find($request->user()->id);
         if($user == null){
             return response()->json([
@@ -73,5 +74,16 @@ class UserController extends Controller
       ], 200);
 
 
+   }
+
+   public function roleUpdateRequest(Request $request)
+   {
+      $user = User::find($request->user()->id);
+      if($user == null){
+        return response()->json([
+          'result' => false,
+          'msg' => "Usuario no existente."
+        ], 404);
+      }
    }
 }

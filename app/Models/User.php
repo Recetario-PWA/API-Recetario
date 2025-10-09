@@ -55,6 +55,11 @@ class User extends Authenticatable
         return $this->hasMany(Recipe::class);
     }
 
+    public function requestUpdateRoles(): HasMany
+    {
+        return $this->hasMany(RequestUpdateRole::class);
+    }
+
     public function broadcastsAs($event)
     {
         return 'App.Models.User.' . $this->id;

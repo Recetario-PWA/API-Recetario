@@ -20,7 +20,9 @@ class Comment extends Model
     public function recipe(): BelongsTo
     {
         return $this->belongsTo(Recipe::class, 'recipe_id');
-    } public function user(): BelongsTo
+    } 
+    
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
