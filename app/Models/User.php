@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -57,5 +58,9 @@ class User extends Authenticatable
     public function broadcastsAs($event)
     {
         return 'App.Models.User.' . $this->id;
+    }
+    public function rol(): BelongsTo
+    {
+       return $this->belongsTo(Rol::class, 'rol_id', 'id');
     }
 }
