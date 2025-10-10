@@ -25,6 +25,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 | be assigned to the "api" middleware group. Make something great!
 |
 */
+Route::post('login-prueba', [AuthController::class, 'loginPrueba']);
 
 Route::prefix('auth')->controller(AuthController::class)->group(function(){
     Route::post('register', 'register');
@@ -49,6 +50,7 @@ Route::middleware(['auth:sanctum', 'role:1,3'])->group(function(){
     Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
         Route::get('favorites', 'favorites');
         Route::get('user-recipes', 'userRecipes');
+        Route::get('/', 'index');
         Route::get('/', 'index');
         Route::get('/{id}', 'show')->where('id', '[0-9]+');
         Route::post('/', 'store');
@@ -78,7 +80,8 @@ Route::middleware(['auth:sanctum', 'role:2'])->group(function(){
     Route::prefix('user')->controller(UserController::class)->group(function(){
         Route::put('/', 'update');
         Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
-        Route::post('role-update-request', 'roleUpdateRequest');
+        //Recibe token y comment (por qué quiere subir de rango)
+        Route::post('role-request', 'roleRequest');
     });
 
     Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
@@ -101,4 +104,13 @@ Route::middleware(['auth:sanctum', 'role:2'])->group(function(){
     });
 });
 
+Route::middleware(['auth:sanctum', 'role:1'])->group(function(){
 
+    Broadcast::routes();
+
+    Route::prefix('user')->controller(UserController::class)->group(function(){
+        //Recibe id (de la solicitud) y status (true o false) depende si lo cancelo
+        Route::post('role-update/{id}', 'roleUpdateRequest')->where('id', '[0-9]+');
+        Route::get('/', 'index');
+    });
+});

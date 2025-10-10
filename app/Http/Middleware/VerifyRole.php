@@ -17,7 +17,7 @@ class VerifyRole
     {
         $user = $request->user();
         $allowedTypes = array_map('intval', $user_type);
-        $userTypeId = (int) $user->user_type_id;
+        $userTypeId = (int) $user->rol_id;
 
         if (!$user || !in_array($userTypeId, $allowedTypes)) {
             return response()->json([

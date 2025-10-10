@@ -195,4 +195,16 @@ class AuthController extends Controller
          'data' => $user
       ], 200); 
    }
+
+   public function loginPrueba(Request $request)
+   {
+      $user = User::where('email', $request->email)->first();
+      $token = $user->createToken('token_default')->plainTextToken;
+
+      return response()->json([
+         'result' => true,
+         'msg' => "Sesión iniciada.",
+         'data' => ["token" => $token]
+      ], 200);
+   }
 }

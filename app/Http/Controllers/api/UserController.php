@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\api;
 
 use App\Http\Controllers\Controller;
+use App\Models\RequestUpdateRole;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -10,6 +11,24 @@ use Illuminate\Support\Facades\Validator;
 
 class UserController extends Controller
 {
+  public function index() 
+  {
+    $users = User::all();
+    if(count($users) <= 0){
+      return response()->json([
+        'result' => false,
+        'msg' => "No hay usuarios registrados",
+        'data' => null
+      ], 404);
+    }
+   
+      return response()->json([
+        'result' => false,
+        'msg' => "No hay usuarios registrados",
+        'data' => $users
+      ]);
+    
+  }
    public function update(Request $request)
    {
 
@@ -78,6 +97,56 @@ class UserController extends Controller
 
    public function roleUpdateRequest(Request $request)
    {
+      $validator = Validator::make($request->all(), [
+        'status' => "required|bool"
+      ],
+    [
+      'status.required' => "El estatus es obligatorio",
+      'status.bool' => "El estatus debe ser verdadero o falso"
+
+    ]);
+    if($validator->fails()){
+      return response()->json([
+          'result' => false,
+          'msg' => "Errores de validación.",
+          'data' => $validator->errors()
+        ], 404);
+    }
+      $role = RequestUpdateRole::find($request->id);
+      if($role == null){
+        return response()->json([
+          'result' => false,
+          'msg' => "Solicitud no existente."
+        ], 404);
+      }
+      
+      $user = User::find($role->user_id);
+      if($request->status == true){
+        $role->status = "aprovado";
+        $role->save();
+
+        $user->rol_id = 3;
+        $user->save();
+
+        return response()->json([
+          'result' => true,
+          'msg' => "Se ha cambiado el rol a " . $user->user_name . " a chef.",
+          'data' => null
+        ], 200);
+      }
+      
+      $role->status = "denegado";
+      $role->save();
+      return response()->json([
+          'result' => false,
+          'msg' => "Se ha denegado la solicitud a " . $user->user_name . " para ser chef.",
+          'data' => null
+        ], 201);
+      
+   }
+
+   public function roleRequest(Request $request)
+   {
       $user = User::find($request->user()->id);
       if($user == null){
         return response()->json([
@@ -85,5 +154,17 @@ class UserController extends Controller
           'msg' => "Usuario no existente."
         ], 404);
       }
+
+      $solicitud = new RequestUpdateRole();
+      $solicitud->comment = $request->comment;
+      $solicitud->user_id = $user->id;
+      $solicitud->save();
+     
+      return response()->json([
+          'result' => false,
+          'msg' => "Se ha enviado la solicitud para ser chef.",
+          'data' => null
+        ], 201);
+      
    }
 }
