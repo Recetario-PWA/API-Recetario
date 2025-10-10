@@ -24,7 +24,7 @@ class UserController extends Controller
    
       return response()->json([
         'result' => false,
-        'msg' => "No hay usuarios registrados",
+        'msg' => "Usuarios registrados",
         'data' => $users
       ]);
     
