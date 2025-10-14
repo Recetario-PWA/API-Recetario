@@ -22,6 +22,16 @@ class BeamsService
      */
     public function sendToUser(string $userId, string $title, string $body, string $url = '/')
     {
+        return $this->publishToInterest("user-{$userId}", $title, $body, $url);
+    }
+
+    public function sendToAdmin(string $adminId, string $title, string $body, string $url = '/')
+    {
+        return $this->publishToInterest("admin-{$adminId}", $title, $body, $url);
+    }
+
+    protected function publishToInterest(string $interest, string $title, string $body, string $url)
+    {
         $payload = [
             "web" => [
                 "notification" => [
@@ -33,11 +43,6 @@ class BeamsService
             ]
         ];
 
-        $response = $this->beamsClient->publishToInterests(
-            ["user-{$userId}"],
-            $payload
-        );
-
-        return $response;
+        return $this->beamsClient->publishToInterests([$interest], $payload);
     }
 }

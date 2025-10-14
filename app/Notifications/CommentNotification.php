@@ -31,9 +31,10 @@ class CommentNotification extends Notification implements ShouldBroadcast, Shoul
         return ['database'];
     }
 
-    public function toDataBase() {
+    public function toDatabase() {
         return [
             'id' => $this->comment->id,
+            'type' => 'COMMENT',
             'content' => $this->comment->content,
             'score' => $this->comment->score,
             'user' => [

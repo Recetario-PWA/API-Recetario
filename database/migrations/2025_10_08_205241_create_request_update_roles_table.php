@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('request_update_roles', function (Blueprint $table) {
             $table->id();
-            $table->enum("status", ["aprovado", "pendiente", "denegado"])->default('pendiente');
+            $table->enum("status", ["aprobado", "pendiente", "denegado"])->default('pendiente');
             $table->text("comment")->nullable();
             $table->unsignedBigInteger('user_id');
             $table->foreign('user_id')->references('id')->on('users');

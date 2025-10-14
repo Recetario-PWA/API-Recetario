@@ -2,18 +2,26 @@
 
 namespace App\Http\Controllers\api;
 
+use App\Events\approvalRequestRol;
+use App\Events\newRequestRol;
 use App\Http\Controllers\Controller;
 use App\Models\RequestUpdateRole;
+use App\Models\Rol;
 use App\Models\User;
+use App\Notifications\approvalRequestRolNotification;
+use App\Notifications\newRequestRolNotification;
+use App\Services\BeamsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Validator;
 
 class UserController extends Controller
 {
   public function index() 
   {
-    $users = User::all();
+    $users = User::with('rol')->latest()->get();
     if(count($users) <= 0){
       return response()->json([
         'result' => false,
@@ -23,7 +31,7 @@ class UserController extends Controller
     }
    
       return response()->json([
-        'result' => false,
+        'result' => true,
         'msg' => "Usuarios registrados",
         'data' => $users
       ]);
@@ -95,7 +103,7 @@ class UserController extends Controller
 
    }
 
-   public function roleUpdateRequest(Request $request)
+   public function roleUpdateRequest(Request $request, BeamsService $beams)
    {
       $validator = Validator::make($request->all(), [
         'status' => "required|bool"
@@ -122,11 +130,44 @@ class UserController extends Controller
       
       $user = User::find($role->user_id);
       if($request->status == true){
-        $role->status = "aprovado";
+        $role->status = "aprobado";
         $role->save();
 
         $user->rol_id = 3;
         $user->save();
+
+        if ($request->user()->id !== $role->user_id) {
+            $user->notify(new approvalRequestRolNotification($role));
+        }
+
+        if ($request->user()->id !== $role->user_id) {
+          broadcast(new approvalRequestRol($role));
+        }
+
+        //PUSH NOTIFICATION
+        if ($request->user()->id !== $role->user_id) {
+          $deepLink = "https://iceli.site/tabs/notifications";
+
+          try {
+            $response = $beams->sendToUser(
+                (string) $role->user_id,
+                "🎉 Solicitud aprobada",
+                "¡Tu solicitud de cambio de rol ha sido aprobada por el administrador!",
+                $deepLink
+            );
+                  
+          /*  Log::info('Beams notification sent successfully', [
+                'to_user_id' => $recipeOwner->id,
+                'beams_response' => $response
+            ]); */
+
+          } catch (\Exception $e) {
+            Log::error('Error enviando notificación Beams', [
+                'to_user_id' => $role->id,
+                'error' => $e->getMessage()
+            ]);
+          }
+        } 
 
         return response()->json([
           'result' => true,
@@ -137,15 +178,48 @@ class UserController extends Controller
       
       $role->status = "denegado";
       $role->save();
+
+
+      if ($request->user()->id !== $role->user_id) {
+        $user->notify(new approvalRequestRolNotification($role));
+      }
+
+      if ($request->user()->id !== $role->user_id) {
+        broadcast(new approvalRequestRol($role));
+      }
+
+      //PUSH NOTIFICATION
+      if ($request->user()->id !== $role->user_id) {
+        $deepLink = "https://iceli.site/tabs/notifications";
+
+        try {
+          $response = $beams->sendToUser(
+              (string) $role->user_id,
+              "🚫 Solicitud rechazada",
+              "El administrador rechazó tu solicitud de cambio de rol",
+              $deepLink
+          );
+                
+          /*  Log::info('Beams notification sent successfully', [
+                'to_user_id' => $recipeOwner->id,
+                'beams_response' => $response
+            ]); */
+        } catch (\Exception $e) {
+          Log::error('Error enviando notificación Beams', [
+              'to_user_id' => $role->user_id,
+              'error' => $e->getMessage()
+          ]);
+        }
+      } 
+
       return response()->json([
           'result' => false,
           'msg' => "Se ha denegado la solicitud a " . $user->user_name . " para ser chef.",
           'data' => null
         ], 201);
-      
    }
 
-   public function roleRequest(Request $request)
+   public function roleRequest(Request $request, BeamsService $beams)
    {
       $user = User::find($request->user()->id);
       if($user == null){
@@ -159,12 +233,63 @@ class UserController extends Controller
       $solicitud->comment = $request->comment;
       $solicitud->user_id = $user->id;
       $solicitud->save();
+
+      event(new newRequestRol($solicitud));
+
+      $admins = User::where('rol_id', '1')->get();
+      Notification::send($admins, new newRequestRolNotification($solicitud));
+
+      //PUSH NOTIFICATIONS
+       try {
+          foreach ($admins as $admin) {
+              $deepLink = "https://iceli.site/role-requests";
+
+             /* Log::info('Enviando notificación Beams a admin', [
+                  'from_user_id' => $user->id,
+                  'to_user_id' => $admin->id,
+                  'deep_link' => $deepLink,
+              ]); */
+
+              $response = $beams->sendToAdmin(
+                (string) $admin->id,
+                "🔔 Nueva solicitud de cambio de rol",
+                "{$user->user_name} ha solicitado ser chef",
+                $deepLink,
+              );
+
+             /* Log::info('Beams notification enviada exitosamente', [
+                  'to_user_id' => $admin->id,
+                  'response' => $response,
+              ]); */
+          }
+      } catch (\Exception $e) {
+          Log::error('Error enviando notificación Beams a admin', [
+              'error' => $e->getMessage(),
+          ]);
+      }
      
       return response()->json([
-          'result' => false,
+          'result' => true,
           'msg' => "Se ha enviado la solicitud para ser chef.",
-          'data' => null
-        ], 201);
-      
+          'data' => $solicitud
+      ], 201);
    }
+
+  public function allRequest() {
+    $requests = RequestUpdateRole::with('user')->latest()->get();
+
+    if(count($requests) <= 0){
+      return response()->json([
+        'result' => false,
+        'msg' => "No hay solicitudes",
+        'data' => null
+      ], 404);
+    }
+   
+    return response()->json([
+      'result' => true,
+      'msg' => "Solicitudes encontradas",
+      'data' => $requests
+    ]);
+  }
 }

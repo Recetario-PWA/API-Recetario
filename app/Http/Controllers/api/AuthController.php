@@ -23,6 +23,7 @@ class AuthController extends Controller
         'user_name'   => 'required|string|max:50|unique:users,user_name',
         'name'        => 'required|string|max:100',
         'last_name'   => 'required|string|max:100',
+        'rol_id'      => 'sometimes|exists:rols,id|nullable',
         'gender'      => 'required|in:masculino,femenino,39 tipos de gays',
         'email'       => 'required|email|unique:users,email',
         'password'    => 'required|string|min:8|confirmed|regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/'
@@ -180,7 +181,9 @@ class AuthController extends Controller
    }
    public function aboutMe(Request $request)
    {
-      $user = User::find($request->user()->id);
+      $userId = $request->user()->id;
+
+      $user = User::with('rol')->find($userId);
       if($user == null)
       {
          return response()->json([

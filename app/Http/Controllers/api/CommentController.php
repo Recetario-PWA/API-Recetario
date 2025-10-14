@@ -107,13 +107,13 @@ class CommentController extends Controller
         if ($request->user()->id !== $recipeOwner->id) {
             $deepLink = "https://iceli.site/recipe-detail/{$comment->recipe->id}?commentId={$comment->id}";
             
-            Log::info('Enviando notificación Beams', [
+           /* Log::info('Enviando notificación Beams', [
                 'from_user_id' => $request->user()->id,
                 'to_user_id' => $recipeOwner->id,
                 'recipe_id' => $comment->recipe->id,
                 'comment_id' => $comment->id,
                 'deep_link' => $deepLink
-            ]);
+            ]); */
             
             try {
                 $response = $beams->sendToUser(
@@ -123,10 +123,10 @@ class CommentController extends Controller
                     $deepLink
                 );
                 
-                Log::info('Beams notification sent successfully', [
+              /*  Log::info('Beams notification sent successfully', [
                     'to_user_id' => $recipeOwner->id,
                     'beams_response' => $response
-                ]);
+                ]); */
                 
             } catch (\Exception $e) {
                 Log::error('Error enviando notificación Beams', [

@@ -38,79 +38,65 @@ Route::prefix('auth')->controller(AuthController::class)->group(function(){
 
 });
 
-Route::middleware(['auth:sanctum', 'role:1,3'])->group(function(){
+Route::middleware(['auth:sanctum'])->group(function(){
+    // RUTAS COMPARTIDAS
+    Route::middleware(['role:1,2,3'])->group(function(){
+        Broadcast::routes();
 
-    Broadcast::routes();
+        Route::prefix('user')->controller(UserController::class)->group(function(){
+            Route::put('/', 'update');
+            Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+        });
 
-    Route::prefix('user')->controller(UserController::class)->group(function(){
-        Route::put('/', 'update');
-        Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+        Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
+            Route::get('favorites', 'favorites');
+            Route::get('user-recipes', 'userRecipes');
+            Route::get('/', 'index');
+            Route::get('/{id}', 'show')->where('id', '[0-9]+');
+        });
+
+        Route::prefix('comments')->controller(CommentController::class)->group(function(){
+            Route::get('/', 'index');
+            Route::get('history-comments', 'historyComments');
+            Route::get('/{id}', 'show')->where('id', '[0-9]+');
+        });
+
+        Route::prefix('notifications')->controller(NotificationController::class)->group(function() {
+            Route::get('/', [NotificationController::class, 'index']);
+            Route::post('/{id}/read', [NotificationController::class, 'markAsRead']);
+            Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
+        });
     });
 
-    Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
-        Route::get('favorites', 'favorites');
-        Route::get('user-recipes', 'userRecipes');
-        Route::get('/', 'index');
-        Route::get('/', 'index');
-        Route::get('/{id}', 'show')->where('id', '[0-9]+');
-        Route::post('/', 'store');
-        Route::post('{id}', 'update')->where('id', '[0-9]+'); 
-        Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+    // ADMIN Y CHEFS
+    Route::middleware(['role:1,3'])->group(function(){
+        Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
+            Route::post('/', 'store');
+            Route::post('{id}', 'update')->where('id', '[0-9]+'); 
+            Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+        });
+
+        Route::prefix('comments')->controller(CommentController::class)->group(function(){
+            Route::post('/', 'store');
+            Route::put('{id}', 'update')->where('id', '[0-9]+');
+            Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+        });
     });
 
-    Route::prefix('comments')->controller(CommentController::class)->group(function(){
-        Route::get('/', 'index');
-        Route::get('history-comments', 'historyComments');
-        Route::get('/{id}', 'show')->where('id', '[0-9]+');
-        Route::post('/', 'store');
-        Route::put('{id}', 'update')->where('id', '[0-9]+');
-        Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+    //SOLO GUEST
+    Route::middleware(['role:2'])->group(function(){
+        Route::prefix('user')->controller(UserController::class)->group(function(){
+            //Recibe token y comment (por qué quiere subir de rango)
+            Route::post('role-request', 'roleRequest');
+        });
     });
 
-    Route::prefix('notifications')->controller(NotificationController::class)->group(function() {
-        Route::get('/', [NotificationController::class, 'index']);
-        Route::post('/{id}/read', [NotificationController::class, 'markAsRead']);
-        Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
-    });
-});
-Route::middleware(['auth:sanctum', 'role:2'])->group(function(){
-
-    Broadcast::routes();
-
-    Route::prefix('user')->controller(UserController::class)->group(function(){
-        Route::put('/', 'update');
-        Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
-        //Recibe token y comment (por qué quiere subir de rango)
-        Route::post('role-request', 'roleRequest');
-    });
-
-    Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
-        Route::get('favorites', 'favorites');
-        Route::get('user-recipes', 'userRecipes');
-        Route::get('/', 'index');
-        Route::get('/{id}', 'show')->where('id', '[0-9]+');
-    });
-
-    Route::prefix('comments')->controller(CommentController::class)->group(function(){
-        Route::get('/', 'index');
-        Route::get('history-comments', 'historyComments');
-        Route::get('/{id}', 'show')->where('id', '[0-9]+');
-    });
-
-    Route::prefix('notifications')->controller(NotificationController::class)->group(function() {
-        Route::get('/', [NotificationController::class, 'index']);
-        Route::post('/{id}/read', [NotificationController::class, 'markAsRead']);
-        Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
-    });
-});
-
-Route::middleware(['auth:sanctum', 'role:1'])->group(function(){
-
-    Broadcast::routes();
-
-    Route::prefix('user')->controller(UserController::class)->group(function(){
-        //Recibe id (de la solicitud) y status (true o false) depende si lo cancelo
-        Route::post('role-update/{id}', 'roleUpdateRequest')->where('id', '[0-9]+');
-        Route::get('/', 'index');
+    //SOLO ADMIN
+    Route::middleware(['role:1'])->group(function(){
+        Route::prefix('user')->controller(UserController::class)->group(function(){
+            Route::post('role-update/{id}', 'roleUpdateRequest')->where('id', '[0-9]+');
+            Route::get('/', 'index');
+            Route::get('/all-requests', 'allRequest');
+        });
     });
 });
