@@ -96,6 +96,7 @@ Route::middleware(['auth:sanctum'])->group(function(){
         Route::prefix('user')->controller(UserController::class)->group(function(){
             Route::post('role-update/{id}', 'roleUpdateRequest')->where('id', '[0-9]+');
             Route::get('/', 'index');
+            Route::delete('{id}', 'destroy');
             Route::get('/all-requests', 'allRequest');
         });
     });
