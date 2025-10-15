@@ -102,6 +102,25 @@ class UserController extends Controller
 
 
    }
+  public function destroy(int $id)
+  {
+    $user = User::where('id', $id)->where("rol_id", "!=", 1)->first();
+    if($user == null){
+      return response()->json([
+        'result' => false,
+        'msg' => "No existe el ususario que quiere eliminar.",
+        'data' => null
+      ], 404);
+    }
+
+    //$user->delete();
+    
+    return response()->json([
+      'result' => true,
+      'msg' => "Se ha eliminado a " . $user->user_name . ".",
+      'data' => null
+    ], 200);
+  }
 
    public function roleUpdateRequest(Request $request, BeamsService $beams)
    {

@@ -97,6 +97,8 @@ Route::middleware(['auth:sanctum'])->group(function(){
             Route::post('role-update/{id}', 'roleUpdateRequest')->where('id', '[0-9]+');
             Route::get('/', 'index');
             Route::get('/all-requests', 'allRequest');
+            Route::delete('{id}', 'destroy')->where('id', '[0-9]+');
+
         });
     });
 });
