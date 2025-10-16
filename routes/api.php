@@ -56,6 +56,9 @@ Route::middleware(['auth:sanctum'])->group(function(){
         });
 
         Route::prefix('comments')->controller(CommentController::class)->group(function(){
+            Route::post('/', 'store');
+            Route::put('{id}', 'update')->where('id', '[0-9]+');
+            Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
             Route::get('/', 'index');
             Route::get('history-comments', 'historyComments');
             Route::get('/{id}', 'show')->where('id', '[0-9]+');
@@ -73,12 +76,6 @@ Route::middleware(['auth:sanctum'])->group(function(){
         Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
             Route::post('/', 'store');
             Route::post('{id}', 'update')->where('id', '[0-9]+'); 
-            Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
-        });
-
-        Route::prefix('comments')->controller(CommentController::class)->group(function(){
-            Route::post('/', 'store');
-            Route::put('{id}', 'update')->where('id', '[0-9]+');
             Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
         });
     });
