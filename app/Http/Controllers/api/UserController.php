@@ -136,21 +136,21 @@ class UserController extends Controller
         $user->rol_id = 3;
         $user->save();
 
-        if ($request->user()->id !== $role->user_id) {
+        if ($request->user()->id !== $user->id) {
             $user->notify(new approvalRequestRolNotification($role));
         }
 
-        if ($request->user()->id !== $role->user_id) {
+        if ($request->user()->id !== $user->id) {
           broadcast(new approvalRequestRol($role));
         }
 
         //PUSH NOTIFICATION
-        if ($request->user()->id !== $role->user_id) {
+        if ($request->user()->id !== $user->id) {
           $deepLink = "https://iceli.site/tabs/notifications";
 
           try {
             $response = $beams->sendToUser(
-                (string) $role->user_id,
+                (string) $user->id,
                 "🎉 Solicitud aprobada",
                 "¡Tu solicitud de cambio de rol ha sido aprobada por el administrador!",
                 $deepLink
@@ -180,21 +180,21 @@ class UserController extends Controller
       $role->save();
 
 
-      if ($request->user()->id !== $role->user_id) {
+      if ($request->user()->id !== $user->id) {
         $user->notify(new approvalRequestRolNotification($role));
       }
 
-      if ($request->user()->id !== $role->user_id) {
+      if ($request->user()->id !== $user->id) {
         broadcast(new approvalRequestRol($role));
       }
 
       //PUSH NOTIFICATION
-      if ($request->user()->id !== $role->user_id) {
+      if ($request->user()->id !== $user->id) {
         $deepLink = "https://iceli.site/tabs/notifications";
 
         try {
           $response = $beams->sendToUser(
-              (string) $role->user_id,
+              (string) $user->id,
               "🚫 Solicitud rechazada",
               "El administrador rechazó tu solicitud de cambio de rol",
               $deepLink
@@ -206,7 +206,7 @@ class UserController extends Controller
             ]); */
         } catch (\Exception $e) {
           Log::error('Error enviando notificación Beams', [
-              'to_user_id' => $role->user_id,
+              'to_user_id' => $user->id,
               'error' => $e->getMessage()
           ]);
         }
