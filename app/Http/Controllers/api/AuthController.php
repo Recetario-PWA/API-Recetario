@@ -98,9 +98,6 @@ class AuthController extends Controller
          ], 404);
       }
         
-      if ($user->currentAccessToken()) {
-         $user->currentAccessToken()->delete();
-      }
       $token = $user->createToken('token_default')->plainTextToken;
 
       $user->code = null;
