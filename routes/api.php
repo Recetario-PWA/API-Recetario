@@ -31,6 +31,8 @@ Route::prefix('auth')->controller(AuthController::class)->group(function(){
     Route::post('register', 'register');
     Route::post('login', 'login');
     Route::post('code', 'code');
+    Route::put('change-password', 'changePassword');
+    Route::put('verify-code', 'verifyCode');
     Route::post('resend-code', 'reSendCode');
     Route::get('about-me', 'aboutMe')->middleware('auth:sanctum');
     Route::post('logout', 'logout')->middleware('auth:sanctum');

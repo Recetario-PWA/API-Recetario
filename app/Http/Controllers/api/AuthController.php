@@ -207,4 +207,87 @@ class AuthController extends Controller
          'data' => ["token" => $token]
       ], 200);
    }
+
+   public function changePassword(Request $request)
+   {
+      $validator = Validator::make($request->all(), [
+        'email'       => 'required|email',
+        'password'    => 'required|string|min:8|confirmed|regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/'
+    ],
+      [
+            'email.required'     => 'El correo electrónico es obligatorio.',
+            'email.email'        => 'El correo electrónico no tiene un formato válido.',
+
+            'password.required'  => 'La contraseña es obligatoria.',
+            'password.min'       => 'La contraseña debe tener al menos 8 caracteres.',
+            'password.confirmed' => 'Las contraseñas no coinciden.',
+            'password.regex' => 'La contraseña debe contener al menos una letra mayúscula, una minúscula, un número y un carácter especial.',
+      ]);
+
+      if ($validator->fails()) {
+        return response()->json([
+         'result' => false,
+         'msg' => "Errores de validación.",
+         'data' => $validator->errors()
+        ], 422);
+      }   
+   
+      $user = User::where('email', $request->email)->first();
+      if(!$user)
+      {
+        return response()->json([
+         'result' => false,
+         'msg' => "Cuenta inexistente.",
+         'data' => null
+        ], 404);
+      }
+
+      $user->password = Hash::make($request->password);
+      $user->save();
+
+      return response()->json([
+       'result' => true,
+       'msg' => "Contraseña cambiada de forma exitosa.",
+       'data' => null
+      ], 200);   
+   }
+   public function verifyCode(Request $request)
+   {
+      $validator = Validator::make($request->all(), [
+        'code'   => 'required|string|max:5',
+    ],
+   [
+            'code.required' => 'El código es obligatorio.',
+            'code.string'   => 'El código debe ser una cadena de texto.',
+            'code.max'      => 'El código no puede exceder los 5 caracteres.',
+
+
+        ]);
+
+      if ($validator->fails()) {
+        return response()->json([
+         'result' => false,
+         'msg' => "Errores de validación.",
+         'data' => $validator->errors()
+        ], 422);
+      }
+
+      $user = User::where('email', $request->email)->first();
+      if($user == null || !Hash::check($request->code, $user->code))
+      {
+         return response()->json([
+             'result' => false,
+             'msg' => "Código incorrecto.",
+             'data' => null
+         ], 404);
+      }
+        
+      $user->code = null;
+      $user->save();
+      return response()->json([
+         'result' => true,
+         'msg' => "Código correcto.",
+         'data' => null
+      ], 200);
+   }
 }
