@@ -11,12 +11,14 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 
 class AuthController extends Controller
 {
+
    public function register(Request $request)
    {
       $validator = Validator::make($request->all(), [
@@ -88,6 +90,7 @@ class AuthController extends Controller
    }
    public function code(Request $request)
    {
+     
       $user = User::where('email', $request->email)->first();
       if($user == null || !Hash::check($request->code, $user->code))
       {
@@ -129,12 +132,39 @@ class AuthController extends Controller
       
       return response()->json([
          'result' => true,
-         'msg' => "Código reenviado.",
+         'msg' => "Código enviado.",
       ], 200);
    }
 
    public function login(Request $request)
    {
+      
+      $validator = Validator::make($request->all(), [
+        'captcha' => 'required|string'
+      ],[
+            'captcha.required' => 'El captcha es obligatorio.',
+            'captcha.string'   => 'El captcha debe ser una cadena de texto.',
+      ]);
+
+      if ($validator->fails()) {
+        return response()->json([
+         'result' => false,
+         'msg' => "Errores de validación.",
+         'data' => $validator->errors()
+        ], 422);
+      }  
+
+      
+
+      if (!$this->captchaValidation($request->captcha)) {
+            return response()->json([
+             'result' => false,
+             'msg' => 'Captcha inválido, intenta de nuevo.',
+             'data' => null
+            ], 422);
+      }
+
+
      $user = User::where('email', $request->email)->first();
      if($user == null || !Hash::check($request->password, $user->password))
      {
@@ -158,6 +188,22 @@ class AuthController extends Controller
         'data' => null
      ], 200);
    }
+
+   private function captchaValidation(string $captcha)
+   {
+      $response = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
+        'secret' => env('RECAPTCHA_SECRET'),
+        'response' => $captcha,
+      ]);
+
+      $data = $response->json();
+      
+      if (!($data['success'] ?? false)) {
+            return false;
+      }
+      return true;
+   }  
+
    public function logout(Request $request)
    {
      $user = User::find($request->user()->id);
@@ -251,6 +297,7 @@ class AuthController extends Controller
        'data' => null
       ], 200);   
    }
+
    public function verifyCode(Request $request)
    {
       $validator = Validator::make($request->all(), [
