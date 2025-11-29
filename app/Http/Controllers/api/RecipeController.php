@@ -251,7 +251,7 @@ class RecipeController extends Controller
         Log::info($request->all());
         $validator = Validator::make($request->all(), [
             'favorites' => "sometimes|array",
-            'favorites.*' => "sometimes|integer|exists:recipes,id"
+            'favorites.*' => "sometimes|integer"
         ]);
 
         if($validator->fails()){
