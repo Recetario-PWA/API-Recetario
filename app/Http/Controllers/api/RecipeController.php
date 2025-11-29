@@ -257,7 +257,7 @@ class RecipeController extends Controller
                 'result' => false,
                 'msg' => "Datos no validos",
                 'data' => $validator->errors()
-            ], 401); 
+            ], 404); 
         }
 
         $favorites = Recipe::with(['user', 'comments.user'])->whereIn('id', $request->favorites)->get();
