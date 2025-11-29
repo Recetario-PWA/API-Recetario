@@ -247,6 +247,7 @@ class RecipeController extends Controller
 
     public function favorites(Request $request)
     {
+        Log::info($request->all());
         $validator = Validator::make($request->all(), [
             'favorites' => "sometimes|array",
             'favorites.*' => "sometimes|integer|exists:recipes,id"
