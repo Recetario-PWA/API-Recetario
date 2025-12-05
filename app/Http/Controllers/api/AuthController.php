@@ -165,7 +165,7 @@ class AuthController extends Controller
       }
 
 
-     $user = User::where('email', $request->email)->first();
+     $user = User::where('email', $request->email)->whereNotNull('email_verified_at')->first();
      if($user == null || !Hash::check($request->password, $user->password))
      {
         return response()->json([
