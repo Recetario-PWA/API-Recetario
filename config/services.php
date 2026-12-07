@@ -40,5 +40,11 @@ return [
         'api_key' => env('SENDGRID_API_KEY'),
     ],
 
+    // reCAPTCHA v3 (invisible)
+    'recaptcha' => [
+        'secret' => env('RECAPTCHA_SECRET'),
+        'min_score' => (float) env('RECAPTCHA_MIN_SCORE', 0.5),
+    ],
+
 
 ];

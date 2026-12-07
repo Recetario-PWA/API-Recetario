@@ -20,11 +20,12 @@ class RecipeController extends Controller
         $recipes = Recipe::with(['user', 'comments.user'])->get();
         if($recipes->count() <= 0)
         {
+            // Sin recetas no es un error: lista vacía (el front muestra "la cocina está vacía")
             return response()->json([
-                'result' => false,
+                'result' => true,
                 'msg' => "Aún no hay recetas registradas.",
-                'data' => null
-            ], 404);
+                'data' => []
+            ], 200);
         }
         return response()->json([
             'result' => true,
@@ -93,8 +94,8 @@ class RecipeController extends Controller
         $extension = $file->getClientOriginalExtension();
         $filename = $footName . '_' . uniqid() . '.' . $extension;
 
-        $path = $file->storeAs('food', $filename, 'digitalocean');
-        $url = Storage::disk('digitalocean')->url($path);
+        $path = $file->storeAs('food', $filename, config('filesystems.recipes_disk'));
+        $url = Storage::disk(config('filesystems.recipes_disk'))->url($path);
 
         $recipe = Recipe::create([
         'title' => $request->title,
@@ -202,8 +203,8 @@ class RecipeController extends Controller
             $extension = $file->getClientOriginalExtension();
             $filename = $footName . '_' . uniqid() . '.' . $extension;
 
-            $path = $file->storeAs('food', $filename, 'digitalocean');
-            $url = Storage::disk('digitalocean')->url($path);
+            $path = $file->storeAs('food', $filename, config('filesystems.recipes_disk'));
+            $url = Storage::disk(config('filesystems.recipes_disk'))->url($path);
 
         }
 

@@ -8,6 +8,30 @@
 .env
 .env.backup
 .env.production
+# Cualquier variante de .env (solo se publica la plantilla .env.example)
+.env.*
+!.env.example
+.dev.env
+
+# Claves, certificados y credenciales
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*service-account*.json
+*credentials*.json
+
+# Volcados y bases de datos locales
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite3
+
+# Logs y archivos del sistema
+*.log
+.DS_Store
+Thumbs.db
 Homestead.json
 Homestead.yaml
 auth.json

@@ -38,7 +38,7 @@ class BeamsService
                     "title" => $title,
                     "body" => $body,
                     "deep_link" => $url,
-                    "icon" => 'https://iceli.site/assets/icons/icon-192x192.png'
+                    "icon" => rtrim(config('app.url'), '/') . '/assets/icons/icon-192x192.png'
                 ]
             ]
         ];

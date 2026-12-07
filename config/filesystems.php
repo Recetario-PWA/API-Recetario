@@ -17,6 +17,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Disco de las fotos de recetas
+    |--------------------------------------------------------------------------
+    |
+    | Lo elige cada cliente (RECIPES_DISK):
+    |   public : en el propio servidor (volumen del API, se sirve en /storage)
+    |   s3     : cualquier almacenamiento compatible con S3 (AWS S3, DigitalOcean Spaces,
+    |            Cloudflare R2, Backblaze B2, MinIO...) con las variables AWS_*
+    | "digitalocean" se conserva por compatibilidad con instalaciones anteriores.
+    |
+    */
+
+    'recipes_disk' => env('RECIPES_DISK', 'public'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |
@@ -53,6 +68,9 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            // 'public' para que las fotos se vean por URL. En buckets de AWS con ACL desactivadas
+            // (lo normal hoy) pon S3_VISIBILITY=private y haz público el bucket con una política.
+            'visibility' => env('S3_VISIBILITY', 'public'),
             'throw' => false,
         ],
         'digitalocean' => [ 

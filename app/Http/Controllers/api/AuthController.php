@@ -7,6 +7,7 @@ use App\Mail\Activation;
 use App\Mail\Code;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -21,6 +22,10 @@ class AuthController extends Controller
 
    public function register(Request $request)
    {
+      if ($rejected = $this->rejectIfBadCaptcha($request, 'register')) {
+         return $rejected;
+      }
+
       $validator = Validator::make($request->all(), [
         'user_name'   => 'required|string|max:50|unique:users,user_name',
         'name'        => 'required|string|max:100',
@@ -101,10 +106,22 @@ class AuthController extends Controller
          ], 404);
       }
         
-      $token = $user->createToken('token_default')->plainTextToken;
-
       $user->code = null;
       $user->save();
+
+      // Cliente SPA (Angular/Ionic con cookies): sesión por cookie, sin token en el cliente.
+      if ($request->hasSession()) {
+         Auth::guard('web')->login($user, true);
+         $request->session()->regenerate();
+         return response()->json([
+            'result' => true,
+            'msg' => "Sesión iniciada.",
+            'data' => null
+         ], 200);
+      }
+
+      // Cliente sin cookies: token Bearer como antes.
+      $token = $user->createToken('token_default')->plainTextToken;
       return response()->json([
          'result' => true,
          'msg' => "Sesión iniciada.",
@@ -114,6 +131,10 @@ class AuthController extends Controller
 
    public function reSendCode(Request $request)
    {
+      if ($rejected = $this->rejectIfBadCaptcha($request, 'resend_code')) {
+         return $rejected;
+      }
+
       $user = User::where('email', $request->email)->first();
       if($user == null)
       {
@@ -136,9 +157,9 @@ class AuthController extends Controller
       ], 200);
    }
 
-   public function login(Request $request)
+   // Devuelve una respuesta de error si el captcha falta o es inválido; null si pasa.
+   private function rejectIfBadCaptcha(Request $request, string $action)
    {
-      
       $validator = Validator::make($request->all(), [
         'captcha' => 'required|string'
       ],[
@@ -152,11 +173,9 @@ class AuthController extends Controller
          'msg' => "Errores de validación.",
          'data' => $validator->errors()
         ], 422);
-      }  
+      }
 
-      
-
-      if (!$this->captchaValidation($request->captcha)) {
+      if (!$this->captchaValidation($request->captcha, $action, $request->ip())) {
             return response()->json([
              'result' => false,
              'msg' => 'Captcha inválido, intenta de nuevo.',
@@ -164,6 +183,14 @@ class AuthController extends Controller
             ], 422);
       }
 
+      return null;
+   }
+
+   public function login(Request $request)
+   {
+      if ($rejected = $this->rejectIfBadCaptcha($request, 'login')) {
+         return $rejected;
+      }
 
      $user = User::where('email', $request->email)->whereNotNull('email_verified_at')->first();
      if($user == null || !Hash::check($request->password, $user->password))
@@ -189,20 +216,47 @@ class AuthController extends Controller
      ], 200);
    }
 
-   private function captchaValidation(string $captcha)
+   // reCAPTCHA v3 (invisible): valida token, acción y puntaje mínimo.
+   private function captchaValidation(string $captcha, string $action, ?string $ip = null)
    {
-      $response = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
-        'secret' => env('RECAPTCHA_SECRET'),
-        'response' => $captcha,
-      ]);
-
-      $data = $response->json();
-      
-      if (!($data['success'] ?? false)) {
+      $secret = config('services.recaptcha.secret');
+      if (empty($secret)) {
+            Log::warning('RECAPTCHA_SECRET no configurado.');
             return false;
       }
-      return true;
-   }  
+
+      try {
+            $response = Http::asForm()->timeout(10)->post('https://www.google.com/recaptcha/api/siteverify', [
+              'secret' => $secret,
+              'response' => $captcha,
+              'remoteip' => $ip,
+            ]);
+      } catch (\Throwable $e) {
+            Log::error('Error verificando reCAPTCHA: ' . $e->getMessage());
+            return false;
+      }
+
+      $data = $response->json();
+
+      $ok = ($data['success'] ?? false)
+         && ($data['action'] ?? null) === $action
+         && ($data['score'] ?? 0) >= config('services.recaptcha.min_score');
+
+      if (!$ok) {
+            // Solo metadatos, nunca el secreto ni el token.
+            Log::warning('reCAPTCHA rechazado', [
+              'accion_esperada' => $action,
+              'accion_recibida' => $data['action'] ?? null,
+              'score'           => $data['score'] ?? null,
+              'score_minimo'    => config('services.recaptcha.min_score'),
+              'success'         => $data['success'] ?? false,
+              'error_codes'     => $data['error-codes'] ?? [],
+              'hostname'        => $data['hostname'] ?? null,
+            ]);
+      }
+
+      return $ok;
+   }
 
    public function logout(Request $request)
    {
@@ -215,7 +269,13 @@ class AuthController extends Controller
             'data' => null
         ], 404);
      }
-     $user->tokens()->delete();
+     if ($request->hasSession()) {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+     } else {
+        $user->tokens()->delete();
+     }
      return response()->json([
         'result' => true,
         'msg' => "Sesión cerrada.",
@@ -224,9 +284,17 @@ class AuthController extends Controller
    }
    public function aboutMe(Request $request)
    {
-      $userId = $request->user()->id;
+      $authUser = $request->user('sanctum');
+      if ($authUser == null)
+      {
+         return response()->json([
+            'result' => false,
+            'msg' => "No cuentas con una sesión activa.",
+            'data' => null
+         ], 200);
+      }
 
-      $user = User::with('rol')->find($userId);
+      $user = User::with('rol')->find($authUser->id);
       if($user == null)
       {
          return response()->json([

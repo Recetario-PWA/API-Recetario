@@ -146,7 +146,7 @@ class UserController extends Controller
 
         //PUSH NOTIFICATION
         if ($request->user()->id !== $user->id) {
-          $deepLink = "https://iceli.site/tabs/notifications";
+          $deepLink = rtrim(config('app.url'), '/') . "/tabs/notifications";
 
           try {
             $response = $beams->sendToUser(
@@ -190,7 +190,7 @@ class UserController extends Controller
 
       //PUSH NOTIFICATION
       if ($request->user()->id !== $user->id) {
-        $deepLink = "https://iceli.site/tabs/notifications";
+        $deepLink = rtrim(config('app.url'), '/') . "/tabs/notifications";
 
         try {
           $response = $beams->sendToUser(
@@ -242,7 +242,7 @@ class UserController extends Controller
       //PUSH NOTIFICATIONS
        try {
           foreach ($admins as $admin) {
-              $deepLink = "https://iceli.site/role-requests";
+              $deepLink = rtrim(config('app.url'), '/') . "/role-requests";
 
              /* Log::info('Enviando notificación Beams a admin', [
                   'from_user_id' => $user->id,

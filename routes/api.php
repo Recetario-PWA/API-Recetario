@@ -34,7 +34,7 @@ Route::prefix('auth')->controller(AuthController::class)->group(function(){
     Route::put('change-password', 'changePassword');
     Route::put('verify-code', 'verifyCode');
     Route::post('resend-code', 'reSendCode');
-    Route::get('about-me', 'aboutMe')->middleware('auth:sanctum');
+    Route::get('about-me', 'aboutMe');
     Route::post('logout', 'logout')->middleware('auth:sanctum');
     Route::get('/email/verify', [MailController::class, 'activateAccount'])->name('activate.account');
 
