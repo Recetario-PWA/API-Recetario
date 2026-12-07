@@ -15,21 +15,91 @@ class RecipeController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $recipes = Recipe::with(['user', 'comments.user'])->get();
+        $validator = Validator::make($request->query(), [
+            'search' => 'sometimes|nullable|string|max:100',
+            'category' => 'sometimes|nullable|string|max:50',
+            'category_id' => 'sometimes|nullable|integer',
+        ]);
+
+        if($validator->fails())
+        {
+            return response()->json([
+                'result' => false,
+                'msg' => "Parámetros de búsqueda no válidos.",
+                'data' => $validator->errors()
+            ], 422);
+        }
+
+        $query = Recipe::query();
+
+        // Búsqueda por nombre, categoría o ingredientes (la collation de MySQL ignora mayúsculas y acentos)
+        $search = trim((string) $request->query('search', ''));
+        if($search !== '')
+        {
+            // Se escapan los comodines de LIKE para que "%" o "_" se busquen literalmente
+            $like = '%' . addcslashes($search, '\\%_') . '%';
+            $query->where(function ($q) use ($like) {
+                $q->where('recipes.title', 'like', $like)
+                  ->orWhere('recipes.ingredients', 'like', $like)
+                  ->orWhereHas('categoryModel', fn ($c) => $c->where('name', 'like', $like));
+            });
+        }
+
+        // Filtro por categoría: por nombre (?category=Postres) o por id (?category_id=3)
+        $category = trim((string) $request->query('category', ''));
+        if($category !== '')
+        {
+            $query->whereHas('categoryModel', fn ($c) => $c->where('name', $category));
+        }
+        if($request->filled('category_id'))
+        {
+            $query->where('recipes.category_id', (int) $request->query('category_id'));
+        }
+
+        // Cuántos clientes lo tienen en favoritos (también fija el select a recipes.*)
+        $query->withCount('favoritedBy as favorites_count');
+
+        // Orden del menú: por el orden de la categoría y luego por nombre
+        $recipes = $query
+            ->leftJoin('categories', 'categories.id', '=', 'recipes.category_id')
+            ->orderBy('categories.sort_order')
+            ->orderBy('recipes.title')
+            ->get();
         if($recipes->count() <= 0)
         {
-            // Sin recetas no es un error: lista vacía (el front muestra "la cocina está vacía")
+            // Sin resultados no es un error: lista vacía
             return response()->json([
                 'result' => true,
-                'msg' => "Aún no hay recetas registradas.",
+                'msg' => $search !== '' ? "Sin resultados." : "Aún no hay recetas registradas.",
                 'data' => []
             ], 200);
         }
         return response()->json([
             'result' => true,
             'msg' => "Recetas encontradas.",
+            'data' => $recipes
+        ], 200);
+    }
+
+    /**
+     * Platillos más populares: los que más clientes tienen en favoritos.
+     * Solo entran los que tienen al menos un favorito y que están disponibles.
+     */
+    public function popular()
+    {
+        $recipes = Recipe::withCount('favoritedBy as favorites_count')
+            ->whereHas('favoritedBy')
+            ->where('available', true)
+            ->orderByDesc('favorites_count')
+            ->orderBy('title')
+            ->limit(8)
+            ->get();
+
+        return response()->json([
+            'result' => true,
+            'msg' => $recipes->count() > 0 ? "Platillos populares." : "Aún no hay platillos populares.",
             'data' => $recipes
         ], 200);
     }
@@ -42,11 +112,25 @@ class RecipeController extends Controller
         $validator = Validator::make($request->all(), [
             'title' => "required|string|max:50|unique:recipes,title",
             'ingredients' => "required|string|max:1000",
-            'instructions' => "required|string|max:1000",
+            'instructions' => "sometimes|nullable|string|max:1000",
             'photo' => 'required|image|mimes:jpeg,png,jpg,webp,svg|max:22048',
             'prep_time' => "required|string|max:15",
-            'servings' => "required|integer|max:15",
+            'servings' => "sometimes|nullable|integer|max:15",
+            'price' => "required|numeric|min:0|max:99999",
+            'category_id' => "required|integer|exists:categories,id",
+            'available' => "sometimes|boolean",
+            'description' => "sometimes|nullable|string|max:600",
+            'calories' => "sometimes|nullable|integer|min:0|max:5000",
+            'tags' => "sometimes|nullable|array|max:8",
+            'tags.*' => "string|max:30",
+            'allergens' => "sometimes|nullable|array|max:10",
+            'allergens.*' => "string|max:30",
         ], [
+            'price.required' => 'El precio es obligatorio.',
+            'price.numeric' => 'El precio debe ser un número.',
+            'category_id.required' => 'La categoría es obligatoria.',
+            'category_id.exists' => 'La categoría seleccionada no existe.',
+
             'title.required' => 'El título de la receta es obligatorio.',
             'title.string' => 'El título debe ser texto válido.',
             'title.max' => 'El título no puede tener más de 50 caracteres.',
@@ -100,10 +184,17 @@ class RecipeController extends Controller
         $recipe = Recipe::create([
         'title' => $request->title,
         'ingredients' => $request->ingredients,
-        'instructions' => $request->instructions,
         'image_path' => $url,
         'prep_time' => $request->prep_time . ' min',
-        'servings' => $request->servings,
+        'servings' => $request->servings ?? 1,
+        'instructions' => $request->instructions ?? '-',
+        'price' => $request->price,
+        'category_id' => $request->category_id,
+        'description' => $request->description,
+        'calories' => $request->calories,
+        'tags' => $request->tags ?? [],
+        'allergens' => $request->allergens ?? [],
+        'available' => $request->boolean('available', true),
         'user_id'     => $request->user()->id,
       ]);
 
@@ -119,7 +210,7 @@ class RecipeController extends Controller
      */
     public function show(int $id)
     {
-        $recipe = Recipe::with(['user', 'comments.user'])->find($id);
+        $recipe = Recipe::withCount('favoritedBy as favorites_count')->find($id);
         if($recipe == null)
         {
             return response()->json([
@@ -128,10 +219,19 @@ class RecipeController extends Controller
                 'data' => null
             ], 422);
         }
+
+        // "También te puede gustar": otros platillos disponibles de la misma categoría
+        $related = Recipe::where('category_id', $recipe->category_id)
+            ->where('id', '!=', $recipe->id)
+            ->where('available', true)
+            ->inRandomOrder()
+            ->limit(6)
+            ->get();
+
         return response()->json([
             'result' => true,
             'msg' => "Receta encontrada.",
-            'data' => $recipe
+            'data' => array_merge($recipe->toArray(), ['related' => $related->toArray()])
         ], 200);
     }
 
@@ -145,9 +245,18 @@ class RecipeController extends Controller
             'title' => "sometimes|string|max:50|unique:recipes,title,{$id},id",
             'ingredients' => "sometimes|string|max:1000",
             'instructions' => "sometimes|string|max:1000",
-            'photo' => 'required|image|mimes:jpeg,png,jpg,webp,svg|max:22048',
+            'photo' => 'sometimes|image|mimes:jpeg,png,jpg,webp,svg|max:22048',
             'prep_time' => "sometimes|string|max:15",
-            'servings' => "sometimes|string|max:15",
+            'servings' => "sometimes|nullable|integer|max:15",
+            'price' => "sometimes|numeric|min:0|max:99999",
+            'category_id' => "sometimes|integer|exists:categories,id",
+            'available' => "sometimes|boolean",
+            'description' => "sometimes|nullable|string|max:600",
+            'calories' => "sometimes|nullable|integer|min:0|max:5000",
+            'tags' => "sometimes|nullable|array|max:8",
+            'tags.*' => "string|max:30",
+            'allergens' => "sometimes|nullable|array|max:10",
+            'allergens.*' => "string|max:30",
         ], [
             'title.required' => 'El título de la receta es obligatorio.',
             'title.string' => 'El título debe ser texto válido.',
@@ -197,7 +306,7 @@ class RecipeController extends Controller
             ], 404);
         }
         if($request->photo){
-            $footName = preg_replace('/\s+/', '_', strtolower($request->title));
+            $footName = preg_replace('/\s+/', '_', strtolower($request->title ?? $receta->title));
 
             $file = $request->file('photo');
             $extension = $file->getClientOriginalExtension();
@@ -215,6 +324,13 @@ class RecipeController extends Controller
             'image_path'   => $url   ?? $receta->image_path,
             'prep_time' => $request->prep_time ? $request->prep_time . ' min' : $receta->prep_time,
             'servings'     => $request->servings     ?? $receta->servings,
+            'price'        => $request->price        ?? $receta->price,
+            'category_id'  => $request->category_id  ?? $receta->category_id,
+            'description'  => $request->has('description') ? $request->description : $receta->description,
+            'calories'     => $request->has('calories')     ? $request->calories     : $receta->calories,
+            'tags'         => $request->has('tags')         ? ($request->tags ?? [])      : $receta->tags,
+            'allergens'    => $request->has('allergens')    ? ($request->allergens ?? []) : $receta->allergens,
+            'available'    => $request->has('available') ? $request->boolean('available') : $receta->available,
         ]);
       return response()->json([
            'result' => true,
@@ -247,12 +363,48 @@ class RecipeController extends Controller
         ], 200);
     }
 
+    /**
+     * Recetas favoritas del usuario autenticado (completas).
+     */
     public function favorites(Request $request)
     {
-        Log::info($request->all());
+        $favorites = $request->user()
+            ->favoriteRecipes()
+            ->get();
+
+        return response()->json([
+            'result' => true,
+            'msg' => $favorites->count() > 0 ? "Tus favoritos" : "No cuentas con favoritos",
+            'data' => $favorites
+        ], 200);
+    }
+
+    /**
+     * Solo los ids de las recetas favoritas (para pintar el corazón en las tarjetas).
+     */
+    public function favoriteIds(Request $request)
+    {
+        $ids = $request->user()
+            ->favoriteRecipes()
+            ->pluck('recipes.id')
+            ->values();
+
+        return response()->json([
+            'result' => true,
+            'msg' => "Ids de favoritos",
+            'data' => $ids
+        ], 200);
+    }
+
+    /**
+     * Agrega varios favoritos de golpe sin quitar los existentes
+     * (se usa para migrar los favoritos que estaban en el localStorage).
+     */
+    public function syncFavorites(Request $request)
+    {
         $validator = Validator::make($request->all(), [
-            'favorites' => "sometimes|array",
-            'favorites.*' => "sometimes|integer"
+            'favorites' => "required|array",
+            'favorites.*' => "integer"
         ]);
 
         if($validator->fails()){
@@ -260,40 +412,47 @@ class RecipeController extends Controller
                 'result' => false,
                 'msg' => "Datos no validos",
                 'data' => $validator->errors()
-            ], 404); 
+            ], 422);
         }
 
-        $favorites = Recipe::with(['user', 'comments.user'])->whereIn('id', $request->favorites)->get();
-        
-        if(count($favorites) <= 0){
-            return response()->json([
-                'result' => false,
-                'msg' => "No cuentas con favoritos",
-                'data' => null
-            ], 404);
-        }
+        // Solo ids de recetas que existen
+        $validIds = Recipe::whereIn('id', $request->favorites)->pluck('id');
+        $request->user()->favoriteRecipes()->syncWithoutDetaching($validIds);
+
         return response()->json([
             'result' => true,
-            'msg' => "Tus favoritos",
-            'data' => $favorites
+            'msg' => "Favoritos sincronizados.",
+            'data' => $request->user()->favoriteRecipes()->pluck('recipes.id')->values()
         ], 200);
     }
 
-    public function userRecipes (Request $request) {
-        $recipes = Recipe::with(['user', 'comments.user'])->where('user_id', $request->user()->id)->get();
-        
-        if ($recipes->count() <= 0) {
+    public function addFavorite(Request $request, int $id)
+    {
+        if(!Recipe::where('id', $id)->exists()){
             return response()->json([
                 'result' => false,
-                'msg' => "Aún no hay recetas registradas.",
+                'msg' => "Receta no encontrada.",
                 'data' => null
             ], 404);
         }
 
+        $request->user()->favoriteRecipes()->syncWithoutDetaching([$id]);
+
         return response()->json([
             'result' => true,
-            'msg' => "Recetas encontradas.",
-            'data' => $recipes
+            'msg' => "Receta agregada a favoritos.",
+            'data' => null
+        ], 200);
+    }
+
+    public function removeFavorite(Request $request, int $id)
+    {
+        $request->user()->favoriteRecipes()->detach($id);
+
+        return response()->json([
+            'result' => true,
+            'msg' => "Receta quitada de favoritos.",
+            'data' => null
         ], 200);
     }
 }

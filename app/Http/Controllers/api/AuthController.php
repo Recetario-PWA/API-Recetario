@@ -77,13 +77,7 @@ class AuthController extends Controller
         'password'  => Hash::make($request->password),
       ]);
               
-      $url = URL::temporarySignedRoute(
-         'activate.account',
-         now()->addMinutes(30),
-         ['email' => $user->email]
-        );
-
-      Mail::to($user->email)->send(new Activation($url, $user->name));
+      $this->sendActivationMail($user);
 
       return response()->json([
          'result' => true,
@@ -92,6 +86,51 @@ class AuthController extends Controller
       ], 201);
 
 
+   }
+
+   private function sendActivationMail(User $user): void
+   {
+      $url = URL::temporarySignedRoute(
+         'activate.account',
+         now()->addMinutes(30),
+         ['email' => $user->email]
+      );
+
+      Mail::to($user->email)->send(new Activation($url, $user->name));
+   }
+
+   // Reenvía el correo de activación. Respuesta siempre genérica para no revelar si el correo existe.
+   public function resendActivation(Request $request)
+   {
+      if ($rejected = $this->rejectIfBadCaptcha($request, 'resend_activation')) {
+         return $rejected;
+      }
+
+      $validator = Validator::make($request->all(), [
+         'email' => 'required|email'
+      ], [
+         'email.required' => 'El correo electrónico es obligatorio.',
+         'email.email'    => 'El correo electrónico no tiene un formato válido.',
+      ]);
+
+      if ($validator->fails()) {
+         return response()->json([
+            'result' => false,
+            'msg' => "Errores de validación.",
+            'data' => $validator->errors()
+         ], 422);
+      }
+
+      $user = User::where('email', $request->email)->whereNull('email_verified_at')->first();
+      if ($user) {
+         $this->sendActivationMail($user);
+      }
+
+      return response()->json([
+         'result' => true,
+         'msg' => "Si la cuenta existe y no está activada, te enviamos un nuevo correo de activación.",
+         'data' => null
+      ], 200);
    }
    public function code(Request $request)
    {
@@ -192,7 +231,7 @@ class AuthController extends Controller
          return $rejected;
       }
 
-     $user = User::where('email', $request->email)->whereNotNull('email_verified_at')->first();
+     $user = User::where('email', $request->email)->first();
      if($user == null || !Hash::check($request->password, $user->password))
      {
         return response()->json([
@@ -200,6 +239,16 @@ class AuthController extends Controller
             'msg' => "Credenciales incorrectas.",
             'data' => null
         ], 404);
+     }
+
+     // Credenciales correctas pero cuenta sin activar: se avisa para ofrecer reenviar el correo.
+     if($user->email_verified_at === null)
+     {
+        return response()->json([
+            'result' => false,
+            'msg' => "Tu cuenta aún no está activada. Revisa tu correo o solicita un nuevo enlace.",
+            'data' => ['unverified' => true]
+        ], 403);
      }
 
       $twoFactorCode = Str::random(5);

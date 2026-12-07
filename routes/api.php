@@ -2,10 +2,13 @@
 
 use App\Http\Controllers\api\AuthController;
 use App\Http\Controllers\api\BeamsAuthController;
-use App\Http\Controllers\api\CommentController;
+use App\Http\Controllers\api\CategoryController;
+use App\Http\Controllers\api\CouponController;
+use App\Http\Controllers\api\OrderController;
 use App\Http\Controllers\api\MailController;
 use App\Http\Controllers\api\NotificationController;
 use App\Http\Controllers\api\RecipeController;
+use App\Http\Controllers\api\SettingController;
 use App\Http\Controllers\api\UserController;
 use App\Models\Recipe;
 use App\Services\BeamsService;
@@ -34,11 +37,26 @@ Route::prefix('auth')->controller(AuthController::class)->group(function(){
     Route::put('change-password', 'changePassword');
     Route::put('verify-code', 'verifyCode');
     Route::post('resend-code', 'reSendCode');
+    Route::post('resend-activation', 'resendActivation')->middleware('throttle:3,1');
     Route::get('about-me', 'aboutMe');
     Route::post('logout', 'logout')->middleware('auth:sanctum');
     Route::get('/email/verify', [MailController::class, 'activateAccount'])->name('activate.account');
 
 });
+
+// MENÚ PÚBLICO: se puede consultar sin iniciar sesión
+Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
+    Route::get('/', 'index');
+    Route::get('popular', 'popular');
+    Route::get('/{id}', 'show')->where('id', '[0-9]+');
+});
+
+Route::get('categories', [CategoryController::class, 'index']);
+Route::get('settings', [SettingController::class, 'show']);
+
+// Pedidos y cupones: no requieren cuenta (si hay sesión se toma en cuenta, ej. cupones solo para cuentas)
+Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:10,1');
+Route::post('coupons/validate', [CouponController::class, 'validateCode'])->middleware('throttle:30,1');
 
 Route::middleware(['auth:sanctum'])->group(function(){
     // RUTAS COMPARTIDAS
@@ -47,24 +65,21 @@ Route::middleware(['auth:sanctum'])->group(function(){
 
         Route::prefix('user')->controller(UserController::class)->group(function(){
             Route::put('/', 'update');
-            Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+            Route::delete('{id}', 'destroy')->where('id', '[0-9]+');
         });
 
+        // Favoritos del cliente
         Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
-            Route::post('favorites', 'favorites');
-            Route::get('user-recipes', 'userRecipes');
-            Route::get('/', 'index');
-            Route::get('/{id}', 'show')->where('id', '[0-9]+');
+            Route::get('favorites', 'favorites');
+            Route::get('favorites/ids', 'favoriteIds');
+            Route::post('favorites', 'syncFavorites');
+            Route::post('favorites/{id}', 'addFavorite')->where('id', '[0-9]+');
+            Route::delete('favorites/{id}', 'removeFavorite')->where('id', '[0-9]+');
         });
 
-        Route::prefix('comments')->controller(CommentController::class)->group(function(){
-            Route::post('/', 'store');
-            Route::put('{id}', 'update')->where('id', '[0-9]+');
-            Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
-            Route::get('/', 'index');
-            Route::get('history-comments', 'historyComments');
-            Route::get('/{id}', 'show')->where('id', '[0-9]+');
-        });
+        // Historial de pedidos y cupones del cliente con cuenta
+        Route::get('orders/mine', [OrderController::class, 'mine']);
+        Route::get('coupons/mine', [CouponController::class, 'mine']);
 
         Route::prefix('notifications')->controller(NotificationController::class)->group(function() {
             Route::get('/', [NotificationController::class, 'index']);
@@ -73,20 +88,31 @@ Route::middleware(['auth:sanctum'])->group(function(){
         });
     });
 
-    // ADMIN Y CHEFS
-    Route::middleware(['role:1,3'])->group(function(){
+    // ADMINISTRACIÓN DEL MENÚ (la usará el panel de control de la empresa)
+    Route::middleware(['role:1'])->group(function(){
         Route::prefix('recipes')->controller(RecipeController::class)->group(function(){
             Route::post('/', 'store');
-            Route::post('{id}', 'update')->where('id', '[0-9]+'); 
-            Route::delete('{id}', 'destroy')->where('id', '[0-9]+'); 
+            Route::post('{id}', 'update')->where('id', '[0-9]+');
+            Route::delete('{id}', 'destroy')->where('id', '[0-9]+');
         });
-    });
 
-    //SOLO GUEST
-    Route::middleware(['role:2'])->group(function(){
-        Route::prefix('user')->controller(UserController::class)->group(function(){
-            //Recibe token y comment (por qué quiere subir de rango)
-            Route::post('role-request', 'roleRequest');
+        Route::put('settings', [SettingController::class, 'update']);
+
+        // Pedidos: el negocio los ve y los marca (pendiente, confirmado, completado, cancelado)
+        Route::get('orders', [OrderController::class, 'index']);
+        Route::patch('orders/{id}/status', [OrderController::class, 'updateStatus'])->where('id', '[0-9]+');
+
+        Route::prefix('coupons')->controller(CouponController::class)->group(function(){
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::put('{id}', 'update')->where('id', '[0-9]+');
+            Route::delete('{id}', 'destroy')->where('id', '[0-9]+');
+        });
+
+        Route::prefix('categories')->controller(CategoryController::class)->group(function(){
+            Route::post('/', 'store');
+            Route::put('{id}', 'update')->where('id', '[0-9]+');
+            Route::delete('{id}', 'destroy')->where('id', '[0-9]+');
         });
     });
 

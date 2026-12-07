@@ -16,18 +16,6 @@ class UserSeeder extends Seeder
     {
         DB::table('users')->insert([
             [
-                'user_name' => 'Nael',
-                'name' => 'Fernando',
-                'last_name' => 'Zapata',
-                'gender' => 'masculino',
-                'email' => 'fernandoyael399@gmail.com',
-                'password' => Hash::make('password123'),
-                'rol_id' => "1",
-                'created_at' => now(),
-                'updated_at' => now(),
-                'email_verified_at' => now(),
-            ],
-            [
                 'user_name' => 'maria_cook',
                 'name' => 'Maria',
                 'last_name' => 'Gonzalez',
@@ -49,7 +37,7 @@ class UserSeeder extends Seeder
                 'password' => Hash::make('Min22194*'),
                 'created_at' => now(),
                 'updated_at' => now(),
-                'rol_id' => "3",
+                'rol_id' => "2",
                 'email_verified_at' => now(),
             ],
         ]);
