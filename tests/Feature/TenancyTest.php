@@ -420,6 +420,50 @@ class TenancyTest extends TestCase
         $this->deleteJson("$host/team/{$helper->id}")->assertOk()->assertJsonCount(1, 'data');
     }
 
+    public function test_registro_publico_de_negocios(): void
+    {
+        $api = self::CENTRAL . '/api/central/signup';
+
+        // Solo existe en el dominio central
+        $this->getJson('https://luna.test.local/api/central/signup/status')->assertNotFound();
+        $this->getJson("$api/status")->assertOk()->assertJsonPath('data.enabled', true);
+
+        // Disponibilidad del subdominio
+        $this->getJson("$api/check?slug=admin")->assertOk()->assertJsonPath('data.available', false);
+        $this->getJson("$api/check?slug=nuevo-negocio")->assertOk()->assertJsonPath('data.available', true);
+
+        // Paso 1: datos del negocio -> código por correo
+        $this->postJson("$api/start", ['business_name' => 'Dulces Ana', 'slug' => 'dulces-ana', 'owner_name' => 'Ana', 'email' => 'ana@dulces.test'])->assertOk();
+        $this->assertTrue(Cache::has('signup:' . sha1('ana@dulces.test')));
+        // El subdominio queda apartado para otra persona
+        $this->postJson("$api/start", ['business_name' => 'Otra', 'slug' => 'dulces-ana', 'owner_name' => 'Beto', 'email' => 'beto@x.test'])->assertStatus(422);
+        $this->getJson("$api/check?slug=dulces-ana")->assertJsonPath('data.available', false);
+
+        // Paso 2: código equivocado, contraseña débil y luego todo bien
+        $pass = ['password' => 'Clave-segura1', 'password_confirmation' => 'Clave-segura1'];
+        $this->postJson("$api/confirm", ['email' => 'ana@dulces.test', 'code' => '000000'] + $pass)->assertStatus(422);
+        Cache::put('signup:' . sha1('ana@dulces.test'), [
+            'hash' => Hash::make('123456'), 'tries' => 0, 'business_name' => 'Dulces Ana', 'slug' => 'dulces-ana', 'owner_name' => 'Ana',
+        ], now()->addMinutes(5));
+        $this->postJson("$api/confirm", ['email' => 'ana@dulces.test', 'code' => '123456', 'password' => 'debil', 'password_confirmation' => 'debil'])->assertStatus(422);
+        $done = $this->postJson("$api/confirm", ['email' => 'ana@dulces.test', 'code' => '123456'] + $pass)->assertCreated();
+        $this->assertSame('https://dulces-ana.test.local', $done->json('data.url'));
+
+        // El negocio existe, en prueba, y la dueña no tiene que cambiar la contraseña que eligió
+        $tenant = Tenant::where('slug', 'dulces-ana')->first();
+        $this->assertSame('trial', $tenant->subscriptionStatus());
+        $owner = app(TenantManager::class)->run($tenant, fn () => User::where('email', 'ana@dulces.test')->first());
+        $this->assertTrue($owner->is_owner);
+        $this->assertFalse($owner->must_change_password);
+        $this->assertTrue(Hash::check('Clave-segura1', $owner->password));
+        $this->postJson("$api/confirm", ['email' => 'ana@dulces.test', 'code' => '123456'] + $pass)->assertStatus(422);
+
+        // El super admin puede cerrar el registro
+        $this->actingAs($this->superAdmin(), 'superadmin');
+        $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 350, 'period' => 'year', 'trial_length' => 3, 'trial_unit' => 'month', 'signup_enabled' => false])->assertOk();
+        $this->postJson("$api/start", ['business_name' => 'X', 'slug' => 'cerrado', 'owner_name' => 'Y', 'email' => 'y@x.test'])->assertForbidden();
+    }
+
     public function test_administracion_de_super_admins(): void
     {
         $me = $this->superAdmin();

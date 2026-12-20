@@ -48,6 +48,7 @@ class CentralBillingController extends Controller
             'period' => PlatformSetting::billing()['period'],
             'trial_length' => PlatformSetting::billing()['trial_length'],
             'trial_unit' => PlatformSetting::billing()['trial_unit'],
+            'signup_enabled' => PlatformSetting::billing()['signup_enabled'],
             'grace_days' => (int) config('tenancy.billing.grace_days'),
             'enforced' => (bool) config('tenancy.billing.enforce'),
         ]);
@@ -61,6 +62,7 @@ class CentralBillingController extends Controller
             'period' => 'required|in:year,month',
             'trial_length' => 'required|integer|min:0|max:520',
             'trial_unit' => 'required|in:week,month,year',
+            'signup_enabled' => 'sometimes|boolean',
         ], [
             'price.required' => 'Escribe el precio.',
             'price.numeric' => 'El precio debe ser un número.',
@@ -73,7 +75,7 @@ class CentralBillingController extends Controller
             return $this->fail('Errores de validación.', 422, $validator->errors());
         }
 
-        PlatformSetting::saveBilling((float) $request->price, $request->period, (int) $request->trial_length, $request->trial_unit);
+        PlatformSetting::saveBilling((float) $request->price, $request->period, (int) $request->trial_length, $request->trial_unit, $request->boolean('signup_enabled', PlatformSetting::billing()['signup_enabled']));
 
         // Los negocios que aún no han pagado nada se ajustan a la nueva prueba: alta + meses de prueba.
         // Los que ya pagaron conservan sus fechas.

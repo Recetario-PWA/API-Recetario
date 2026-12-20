@@ -4,6 +4,7 @@ use App\Http\Controllers\central\CentralAdminController;
 use App\Http\Controllers\central\CentralAuthController;
 use App\Http\Controllers\central\CentralBillingController;
 use App\Http\Controllers\central\CentralMetricsController;
+use App\Http\Controllers\central\CentralSignupController;
 use App\Http\Controllers\central\CentralTenantController;
 use Illuminate\Support\Facades\Route;
 
@@ -11,6 +12,13 @@ use Illuminate\Support\Facades\Route;
 | API del dominio central (admin.<dominio>): super admins y negocios.
 | Se carga con el prefijo /api/central y solo responde en los dominios de TENANCY central_domains.
 */
+
+// Registro público de negocios (sin sesión): cada paso con su propio límite por IP
+Route::get('signup/status', [CentralSignupController::class, 'status']);
+Route::get('signup/check', [CentralSignupController::class, 'check'])->middleware('throttle:40,1');
+Route::post('signup/start', [CentralSignupController::class, 'start'])->middleware('throttle:5,60');
+Route::post('signup/resend', [CentralSignupController::class, 'resend'])->middleware('throttle:5,60');
+Route::post('signup/confirm', [CentralSignupController::class, 'confirm'])->middleware('throttle:10,10');
 
 Route::middleware('throttle:8,1')->group(function () {
     Route::post('auth/login', [CentralAuthController::class, 'login']);

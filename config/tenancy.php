@@ -52,5 +52,5 @@ return [
     'log_central_codes' => (bool) env('TENANCY_LOG_CODES', false),
 
     // Subdominios que no se pueden asignar a un negocio
-    'reserved' => ['www', 'admin', 'api', 'app', 'mail', 'smtp', 'ftp', 'ns1', 'ns2', 'static', 'cdn', 'panel', 'soporte', 'support'],
+    'reserved' => ['www', 'admin', 'api', 'app', 'mail', 'smtp', 'ftp', 'ns1', 'ns2', 'static', 'cdn', 'panel', 'soporte', 'support', 'registro', 'signup', 'login', 'billing'],
 ];
