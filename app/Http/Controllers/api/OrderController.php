@@ -25,18 +25,21 @@ class OrderController extends Controller
     ];
 
     /**
-     * Registra un pedido (el cliente lo manda después por WhatsApp). No requiere cuenta.
+     * Registra un pedido que le aparece al negocio en su panel. No requiere cuenta: sin sesión se pide el nombre;
+     * con sesión se usa el de la cuenta.
      * Los precios SIEMPRE se calculan aquí con los datos del menú: nunca se confía en los del cliente.
      */
     public function store(Request $request)
     {
+        $user = $request->user('sanctum');
+
         $validator = Validator::make($request->all(), [
             'items' => 'required|array|min:1|max:30',
             'items.*.recipe_id' => 'required|integer',
             'items.*.quantity' => 'required|integer|min:1|max:' . self::MAX_QUANTITY,
             'items.*.note' => 'nullable|string|max:120',
             'type' => 'required|in:pickup,delivery,dine_in',
-            'customer_name' => 'required|string|min:2|max:60',
+            'customer_name' => [$user ? 'nullable' : 'required', 'string', 'min:2', 'max:60'],
             'address' => 'required_if:type,delivery|nullable|string|min:5|max:200',
             'table' => 'required_if:type,dine_in|nullable|integer|min:1|max:500',
             'notes' => 'nullable|string|max:200',
@@ -58,7 +61,7 @@ class OrderController extends Controller
 
         // El negocio decide si recibe pedidos y de qué tipo
         $settings = Setting::current();
-        if(!$settings->ordering_enabled || !$settings->whatsapp_number)
+        if(!$settings->ordering_enabled)
         {
             return $this->fail("Por ahora no estamos recibiendo pedidos.", 403);
         }
@@ -102,10 +105,10 @@ class OrderController extends Controller
             }
         }
 
-        $user = $request->user('sanctum');
+        $customerName = $user ? trim($user->name . ' ' . ($user->last_name && $user->last_name !== '-' ? $user->last_name : '')) : trim($request->customer_name);
 
         try {
-            $order = DB::transaction(function () use ($request, $settings, $type, $wanted, $recipes, $user) {
+            $order = DB::transaction(function () use ($request, $settings, $type, $wanted, $recipes, $user, $customerName) {
                 $subtotal = 0.0;
                 foreach($wanted as $id => $line)
                 {
@@ -136,7 +139,7 @@ class OrderController extends Controller
 
                 $order = Order::create([
                     'user_id' => $user?->id,
-                    'customer_name' => trim($request->customer_name),
+                    'customer_name' => $customerName,
                     'type' => $type,
                     'address' => $type === 'delivery' ? trim($request->address) : null,
                     'table_number' => $type === 'dine_in' ? (int) $request->table : null,
