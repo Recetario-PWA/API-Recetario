@@ -17,6 +17,7 @@ class Order extends Model
 
     protected $fillable = [
         'number',
+        'tracking_token',
         'user_id',
         'customer_name',
         'type',
@@ -31,6 +32,9 @@ class Order extends Model
         'coupon_code',
         'status',
     ];
+
+    // El código de seguimiento solo lo recibe quien hizo el pedido; no sale en las listas del panel
+    protected $hidden = ['tracking_token'];
 
     protected $casts = [
         'subtotal' => 'float',

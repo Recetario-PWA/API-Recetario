@@ -11,6 +11,7 @@ use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class OrderController extends Controller
 {
@@ -151,6 +152,7 @@ class OrderController extends Controller
                     'coupon_id' => $coupon?->id,
                     'coupon_code' => $coupon?->code,
                     'status' => Order::PENDING,
+                    'tracking_token' => Str::random(40),
                 ]);
 
                 $order->update(['number' => 'P' . str_pad((string) $order->id, 5, '0', STR_PAD_LEFT)]);
@@ -175,8 +177,42 @@ class OrderController extends Controller
         return response()->json([
             'result' => true,
             'msg' => "Pedido " . $order->number . " registrado.",
-            'data' => $order->load('items')
+            'data' => $order->load('items')->makeVisible('tracking_token')
         ], 201);
+    }
+
+    /**
+     * Estado de los pedidos de este dispositivo, con los códigos de seguimiento que recibió al pedir.
+     * Sin cuenta: el código secreto es la única llave, y solo devuelve lo que el cliente ya conoce.
+     */
+    public function track(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'tokens' => 'required|array|min:1|max:10',
+            'tokens.*' => 'required|string|size:40',
+        ]);
+        if($validator->fails())
+        {
+            return $this->fail("Códigos no válidos.", 422);
+        }
+
+        $orders = Order::with('items')
+            ->whereIn('tracking_token', $request->tokens)
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (Order $o) => [
+                'token' => $o->tracking_token,
+                'number' => $o->number,
+                'status' => $o->status,
+                'type' => $o->type,
+                'table_number' => $o->table_number,
+                'total' => $o->total,
+                'created_at' => $o->created_at,
+                'updated_at' => $o->updated_at,
+                'items' => $o->items->map(fn ($i) => ['title' => $i->title, 'quantity' => $i->quantity, 'note' => $i->note])->values(),
+            ]);
+
+        return response()->json(['result' => true, 'msg' => "Tus pedidos.", 'data' => $orders], 200);
     }
 
     /**

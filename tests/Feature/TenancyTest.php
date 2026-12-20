@@ -91,6 +91,47 @@ class TenancyTest extends TestCase
         $this->assertSame(['Tacos'], collect($taq->json('data'))->pluck('name')->all());
     }
 
+    public function test_pedido_de_invitado_sin_whatsapp_con_codigo_de_seguimiento(): void
+    {
+        $this->createTenant('fonda', 'dueno@fonda.test');
+        $manager = app(TenantManager::class);
+        $tenant = Tenant::where('slug', 'fonda')->first();
+        $dish = $manager->run($tenant, function () {
+            $owner = User::where('email', 'dueno@fonda.test')->first();
+            \App\Models\Setting::current()->update(['ordering_enabled' => true, 'pickup_enabled' => true, 'whatsapp_number' => null]);
+
+            return \App\Models\Recipe::create([
+                'title' => 'Sopa', 'ingredients' => 'x', 'instructions' => 'x', 'prep_time' => '10', 'user_id' => $owner->id, 'price' => 50, 'available' => true,
+            ]);
+        });
+        $host = 'https://fonda.test.local/api';
+        $payload = ['items' => [['recipe_id' => $dish->id, 'quantity' => 2]], 'type' => 'pickup'];
+
+        // Invitado: el nombre es obligatorio, pero el WhatsApp del negocio ya no
+        $this->postJson("$host/orders", $payload)->assertStatus(422);
+        $created = $this->postJson("$host/orders", $payload + ['customer_name' => 'Ana'])->assertCreated();
+        $token = $created->json('data.tracking_token');
+        $this->assertSame(40, strlen($token));
+
+        // El código de seguimiento no se filtra en el listado del negocio
+        $owner = $manager->run($tenant, fn () => User::where('email', 'dueno@fonda.test')->first());
+        $this->actingAs($owner, 'sanctum');
+        $list = $this->getJson("$host/orders")->assertOk();
+        $this->assertArrayNotHasKey('tracking_token', $list->json('data.0'));
+        $this->patchJson("$host/orders/{$created->json('data.id')}/status", ['status' => 'confirmed'])->assertOk();
+
+        // El invitado ve el nuevo estado con su código, y un código ajeno no devuelve nada
+        $this->app['auth']->forgetGuards();
+        $seen = $this->postJson("$host/orders/track", ['tokens' => [$token, str_repeat('a', 40)]])->assertOk();
+        $this->assertCount(1, $seen->json('data'));
+        $this->assertSame('confirmed', $seen->json('data.0.status'));
+
+        // Con sesión, el pedido sale a nombre de la cuenta sin pedir nombre
+        $this->actingAs($owner, 'sanctum');
+        $mine = $this->postJson("$host/orders", $payload)->assertCreated();
+        $this->assertStringStartsWith($owner->name, $mine->json('data.customer_name'));
+    }
+
     public function test_subdominio_inexistente_o_inactivo_da_404(): void
     {
         $this->createTenant('panaderia', 'dueno@panaderia.test');

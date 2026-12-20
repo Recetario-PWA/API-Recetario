@@ -61,6 +61,7 @@ Route::get('settings', [SettingController::class, 'show']);
 
 // Pedidos y cupones: no requieren cuenta (si hay sesión se toma en cuenta, ej. cupones solo para cuentas)
 Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:10,1');
+Route::post('orders/track', [OrderController::class, 'track'])->middleware('throttle:60,1');
 Route::post('coupons/validate', [CouponController::class, 'validateCode'])->middleware('throttle:30,1');
 
 Route::middleware(['auth:sanctum'])->group(function(){
