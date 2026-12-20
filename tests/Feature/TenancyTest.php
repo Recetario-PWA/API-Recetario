@@ -327,6 +327,39 @@ class TenancyTest extends TestCase
         $this->getJson('https://cobros.test.local/api/categories')->assertNotFound();
     }
 
+    public function test_el_super_admin_cambia_su_nombre_y_su_correo_con_verificacion(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        config(['tenancy.log_central_codes' => false]);
+        $admin = $this->superAdmin();
+        SuperAdmin::create(['name' => 'Otro', 'email' => 'otro@plataforma.test', 'password' => 'clave-muy-larga-1']);
+        $this->actingAs($admin, 'superadmin');
+        $base = self::CENTRAL . '/api/central/account';
+
+        $this->putJson("$base/profile", ['name' => 'Nuevo nombre'])->assertOk();
+        $this->assertSame('Nuevo nombre', $admin->fresh()->name);
+        $this->putJson("$base/profile", ['name' => ''])->assertStatus(422);
+
+        // Sin contraseña correcta, o con un correo ajeno, no se manda nada
+        $this->postJson("$base/email", ['email' => 'nuevo@plataforma.test', 'password' => 'mal'])->assertStatus(422);
+        $this->postJson("$base/email", ['email' => 'otro@plataforma.test', 'password' => 'clave-muy-larga-1'])->assertStatus(422);
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+
+        // El correo no cambia hasta confirmar el código que llega al correo NUEVO
+        $this->postJson("$base/email", ['email' => 'Nuevo@Plataforma.test', 'password' => 'clave-muy-larga-1'])->assertOk();
+        $this->assertSame('yo@plataforma.test', $admin->fresh()->email);
+        $code = null;
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\Branded::class, function ($mail) use (&$code) {
+            $code = $mail->content()->with['code'];
+            return $mail->hasTo('nuevo@plataforma.test');
+        });
+
+        $this->postJson("$base/email/confirm", ['code' => $code === '000000' ? '111111' : '000000'])->assertStatus(422);
+        $this->assertSame('yo@plataforma.test', $admin->fresh()->email);
+        $this->postJson("$base/email/confirm", ['code' => $code])->assertOk();
+        $this->assertSame('nuevo@plataforma.test', $admin->fresh()->email);
+    }
+
     public function test_ajustes_globales_de_cobro(): void
     {
         $this->actingAs($this->superAdmin(), 'superadmin');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\central;
 
 use App\Http\Controllers\Controller;
+use App\Mail\Branded;
 use App\Models\PlatformSetting;
 use App\Models\Tenant;
 use App\Models\User;
@@ -211,10 +212,12 @@ class CentralSignupController extends Controller
         }
 
         try {
-            Mail::raw(
-                "Tu código para crear tu negocio es: $code\n\nVence en " . self::CODE_MINUTES . " minutos. Si no fuiste tú, ignora este correo.",
-                fn ($m) => $m->to($email)->subject('Tu código de registro')
-            );
+            Mail::to($email)->send(new Branded(
+                'Tu código de registro',
+                'Crea tu negocio',
+                ['Escribe este código para terminar de crear tu menú:'],
+                ['code' => $code, 'expires' => self::CODE_MINUTES, 'note' => 'Si no fuiste tú, ignora este correo.'],
+            ));
         } catch (Throwable $e) {
             Log::error('No se pudo enviar el código de registro: ' . $e->getMessage());
         }

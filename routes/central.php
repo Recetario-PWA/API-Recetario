@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\central\CentralAccountController;
 use App\Http\Controllers\central\CentralAdminController;
 use App\Http\Controllers\central\CentralAuthController;
 use App\Http\Controllers\central\CentralBillingController;
@@ -28,6 +29,11 @@ Route::middleware('throttle:8,1')->group(function () {
 
 Route::middleware('auth:superadmin')->group(function () {
     Route::get('auth/me', [CentralAuthController::class, 'me']);
+    Route::put('account/profile', [CentralAccountController::class, 'profile']);
+    Route::middleware('throttle:6,10')->group(function () {
+        Route::post('account/email', [CentralAccountController::class, 'requestEmail']);
+        Route::post('account/email/confirm', [CentralAccountController::class, 'confirmEmail']);
+    });
     Route::post('auth/logout', [CentralAuthController::class, 'logout']);
 
     Route::get('tenants', [CentralTenantController::class, 'index']);

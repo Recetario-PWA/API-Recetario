@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\central;
 
 use App\Http\Controllers\Controller;
+use App\Mail\Branded;
 use App\Models\SuperAdmin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -136,10 +137,12 @@ class CentralAuthController extends Controller
         }
 
         try {
-            Mail::raw(
-                "Tu código de acceso al panel de administración es: $code\n\nVence en " . self::CODE_MINUTES . " minutos. Si no fuiste tú, cambia tu contraseña.",
-                fn ($m) => $m->to($admin->email)->subject('Código de acceso')
-            );
+            Mail::to($admin->email)->send(new Branded(
+                'Código de acceso',
+                'Hola, ' . $admin->name,
+                ['Usa este código para entrar al panel de administración:'],
+                ['code' => $code, 'expires' => self::CODE_MINUTES, 'note' => 'Si no fuiste tú, cambia tu contraseña.'],
+            ));
         } catch (Throwable $e) {
             Log::error('No se pudo enviar el código del super admin: ' . $e->getMessage());
         }
