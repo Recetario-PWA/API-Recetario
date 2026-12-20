@@ -46,7 +46,8 @@ class CentralBillingController extends Controller
             'revenue_month' => (float) $month,
             'base_price' => PlatformSetting::billing()['price'],
             'period' => PlatformSetting::billing()['period'],
-            'trial_months' => PlatformSetting::billing()['trial_months'],
+            'trial_length' => PlatformSetting::billing()['trial_length'],
+            'trial_unit' => PlatformSetting::billing()['trial_unit'],
             'grace_days' => (int) config('tenancy.billing.grace_days'),
             'enforced' => (bool) config('tenancy.billing.enforce'),
         ]);
@@ -58,19 +59,21 @@ class CentralBillingController extends Controller
         $validator = Validator::make($request->all(), [
             'price' => 'required|numeric|min:0|max:99999',
             'period' => 'required|in:year,month',
-            'trial_months' => 'required|integer|min:0|max:24',
+            'trial_length' => 'required|integer|min:0|max:520',
+            'trial_unit' => 'required|in:week,month,year',
         ], [
             'price.required' => 'Escribe el precio.',
             'price.numeric' => 'El precio debe ser un número.',
             'period.in' => 'Elige si el cobro es anual o mensual.',
-            'trial_months.required' => 'Escribe los meses de prueba (0 para no dar prueba).',
-            'trial_months.integer' => 'Los meses de prueba deben ser un número entero.',
+            'trial_length.required' => 'Escribe la duración de la prueba (0 para no dar prueba).',
+            'trial_length.integer' => 'La duración de la prueba debe ser un número entero.',
+            'trial_unit.in' => 'Elige si la prueba se mide en semanas, meses o años.',
         ]);
         if ($validator->fails()) {
             return $this->fail('Errores de validación.', 422, $validator->errors());
         }
 
-        PlatformSetting::saveBilling((float) $request->price, $request->period, (int) $request->trial_months);
+        PlatformSetting::saveBilling((float) $request->price, $request->period, (int) $request->trial_length, $request->trial_unit);
 
         // Los negocios que aún no han pagado nada se ajustan a la nueva prueba: alta + meses de prueba.
         // Los que ya pagaron conservan sus fechas.
@@ -78,7 +81,7 @@ class CentralBillingController extends Controller
             if ($tenant->payments()->exists()) {
                 continue;
             }
-            $tenant->update(['trial_ends_at' => Carbon::parse($tenant->created_at)->startOfDay()->addMonthsNoOverflow((int) $request->trial_months)->toDateString()]);
+            $tenant->update(['trial_ends_at' => PlatformSetting::trialEnd(Carbon::parse($tenant->created_at))->toDateString()]);
         }
 
         return $this->summary();

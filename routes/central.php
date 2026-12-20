@@ -3,6 +3,7 @@
 use App\Http\Controllers\central\CentralAdminController;
 use App\Http\Controllers\central\CentralAuthController;
 use App\Http\Controllers\central\CentralBillingController;
+use App\Http\Controllers\central\CentralMetricsController;
 use App\Http\Controllers\central\CentralTenantController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,6 +29,7 @@ Route::middleware('auth:superadmin')->group(function () {
     Route::delete('tenants/{id}', [CentralTenantController::class, 'destroy'])->whereNumber('id');
 
     Route::get('summary', [CentralBillingController::class, 'summary']);
+    Route::get('metrics', [CentralMetricsController::class, 'index']);
     Route::put('billing-settings', [CentralBillingController::class, 'updateSettings']);
     Route::get('tenants/{id}/payments', [CentralBillingController::class, 'payments'])->whereNumber('id');
     Route::post('tenants/{id}/payments', [CentralBillingController::class, 'addPayment'])->whereNumber('id');

@@ -33,7 +33,7 @@ class CentralTenantController extends Controller
             'owner_email' => 'required|email|max:255',
             'owner_name' => 'sometimes|nullable|string|max:80',
             'owner_password' => 'sometimes|nullable|string|min:8|max:100',
-            'trial_months' => 'sometimes|nullable|integer|min:0|max:24',
+            'trial_length' => 'sometimes|nullable|integer|min:0|max:520',
             'price' => 'sometimes|nullable|numeric|min:0|max:99999',
             'notes' => 'sometimes|nullable|string|max:1000',
         ], [
@@ -42,7 +42,7 @@ class CentralTenantController extends Controller
             'owner_email.required' => 'Escribe el correo del dueño.',
             'owner_email.email' => 'El correo del dueño no es válido.',
             'owner_password.min' => 'La contraseña debe tener al menos 8 caracteres.',
-            'trial_months.integer' => 'Los meses de prueba deben ser un número entero.',
+            'trial_length.integer' => 'La duración de la prueba debe ser un número entero.',
         ]);
         if ($validator->fails()) {
             return $this->fail('Errores de validación.', 422, $validator->errors());
@@ -55,7 +55,7 @@ class CentralTenantController extends Controller
                 $request->owner_email,
                 $request->owner_name ?: 'Administrador',
                 $request->owner_password ?: null,
-                $request->filled('trial_months') ? (int) $request->trial_months : null,
+                $request->filled('trial_length') ? (int) $request->trial_length : null,
                 $request->filled('price') ? (float) $request->price : null,
                 $request->notes ?: null,
             );

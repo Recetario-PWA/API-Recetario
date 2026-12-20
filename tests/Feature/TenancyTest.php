@@ -286,7 +286,7 @@ class TenancyTest extends TestCase
         $this->actingAs($this->superAdmin(), 'superadmin');
 
         $created = $this->postJson(self::CENTRAL . '/api/central/tenants', [
-            'name' => 'Cobros', 'slug' => 'cobros', 'owner_email' => 'd@cobros.test', 'trial_months' => 3,
+            'name' => 'Cobros', 'slug' => 'cobros', 'owner_email' => 'd@cobros.test', 'trial_length' => 3,
         ])->assertCreated();
         $id = $created->json('data.tenant.id');
 
@@ -331,9 +331,10 @@ class TenancyTest extends TestCase
     {
         $this->actingAs($this->superAdmin(), 'superadmin');
 
-        $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'semana', 'trial_months' => 1])->assertStatus(422);
-        $s = $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'month', 'trial_months' => 1])->assertOk();
+        $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'semana', 'trial_length' => 1, 'trial_unit' => 'month'])->assertStatus(422);
+        $s = $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'month', 'trial_length' => 1, 'trial_unit' => 'month'])->assertOk();
         $this->assertSame('month', $s->json('data.period'));
+        $this->assertSame('month', $s->json('data.trial_unit'));
         $this->assertEquals(100, $s->json('data.base_price'));
 
         // Un negocio nuevo toma la prueba y el precio globales
@@ -342,14 +343,32 @@ class TenancyTest extends TestCase
         $this->assertEquals(100, $t->json('data.tenant.price'));
 
         // Cambiar la prueba global actualiza a los negocios existentes que no han pagado
-        $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'month', 'trial_months' => 2])->assertOk();
+        $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'month', 'trial_length' => 2, 'trial_unit' => 'month'])->assertOk();
         $this->assertSame(today()->addMonthsNoOverflow(2)->toDateString(), Tenant::where('slug', 'mes')->first()->trial_ends_at->toDateString());
-        $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'month', 'trial_months' => 1])->assertOk();
+        $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'month', 'trial_length' => 2, 'trial_unit' => 'week'])->assertOk();
+        $this->assertSame(today()->addWeeks(2)->toDateString(), Tenant::where('slug', 'mes')->first()->trial_ends_at->toDateString());
+        $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'month', 'trial_length' => 1, 'trial_unit' => 'month'])->assertOk();
 
         // Y cada pago cubre un mes
         $id = $t->json('data.tenant.id');
         $pay = $this->postJson(self::CENTRAL . "/api/central/tenants/$id/payments", ['amount' => 100, 'method' => 'efectivo'])->assertCreated();
         $this->assertSame(today()->addMonth()->addDay()->addMonthNoOverflow()->subDay()->toDateString(), $pay->json('data.tenant.paid_until'));
+    }
+
+    public function test_metricas_de_la_plataforma(): void
+    {
+        $this->actingAs($this->superAdmin(), 'superadmin');
+        $this->postJson(self::CENTRAL . '/api/central/tenants', ['name' => 'Uno', 'slug' => 'uno', 'owner_email' => 'a@uno.test'])->assertCreated();
+        $this->postJson(self::CENTRAL . '/api/central/tenants', ['name' => 'Dos', 'slug' => 'dos', 'owner_email' => 'a@dos.test'])->assertCreated();
+
+        $m = $this->getJson(self::CENTRAL . '/api/central/metrics')->assertOk();
+        $this->assertSame(2, $m->json('data.totals.tenants'));
+        $this->assertSame(2, $m->json('data.totals.inactive'));
+        $this->assertCount(12, $m->json('data.revenue_by_month'));
+        $this->assertCount(30, $m->json('data.orders_by_day'));
+        $this->assertSame(2, array_sum($m->json('data.signups_by_month')));
+        $this->assertCount(2, $m->json('data.tenants'));
+        $this->assertArrayNotHasKey('error', $m->json('data.tenants.0'));
     }
 
     public function test_administracion_de_super_admins(): void
