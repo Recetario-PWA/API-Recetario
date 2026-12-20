@@ -3,10 +3,13 @@
 namespace App\Tenancy;
 
 use App\Models\Tenant;
+use App\Models\User;
 use Closure;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -131,6 +134,8 @@ class TenantManager
         $this->assertSafeName($name);
 
         if ($this->isSqlite()) {
+            // Con el archivo abierto Windows no lo deja borrar
+            DB::purge($this->tenantConnection());
             @unlink($this->databaseValue($name));
             return;
         }
@@ -149,6 +154,105 @@ class TenantManager
             ]);
             return Artisan::output();
         });
+    }
+
+    /**
+     * Da de alta un negocio completo: base de datos, tablas, roles y (opcional) su usuario dueño.
+     * Si algo falla no deja nada a medias. Devuelve el negocio y la contraseña del dueño (si se creó).
+     *
+     * @return array{tenant: Tenant, owner_email: ?string, owner_password: ?string}
+     * @throws InvalidArgumentException si el subdominio o el correo no son válidos o ya existen
+     */
+    public function provision(string $slug, string $name, ?string $ownerEmail = null, string $ownerName = 'Administrador', ?string $ownerPassword = null): array
+    {
+        $slug = strtolower($slug);
+        self::validateSlug($slug);
+
+        if (Tenant::where('slug', $slug)->exists()) {
+            throw new InvalidArgumentException("Ya existe un negocio con el subdominio '$slug'.");
+        }
+        if ($ownerEmail !== null && !filter_var($ownerEmail, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException('El correo del dueño no es válido.');
+        }
+
+        $database = $this->databaseNameFor($slug);
+        $tenant = null;
+        $password = null;
+
+        try {
+            $this->createDatabase($database);
+            $tenant = Tenant::create(['slug' => $slug, 'name' => $name, 'database' => $database]);
+            $this->migrate($tenant);
+
+            $this->run($tenant, function () use ($ownerEmail, $ownerName, $ownerPassword, &$password) {
+                Artisan::call('db:seed', [
+                    '--class' => 'RolSeeder',
+                    '--database' => $this->tenantConnection(),
+                    '--force' => true,
+                ]);
+
+                if ($ownerEmail !== null) {
+                    $password = $ownerPassword ?: Str::password(14, symbols: false);
+                    $this->makeOwner($ownerEmail, $ownerName, $password);
+                }
+            });
+        } catch (\Throwable $e) {
+            // No dejar un negocio a medias
+            $tenant?->delete();
+            try {
+                $this->dropDatabase($database);
+            } catch (\Throwable) {
+            }
+            throw $e;
+        }
+
+        return ['tenant' => $tenant, 'owner_email' => $ownerEmail, 'owner_password' => $password];
+    }
+
+    /** Crea el usuario administrador (rol 1) en el negocio activo. */
+    private function makeOwner(string $email, string $name, string $password): void
+    {
+        $owner = new User([
+            'user_name' => 'admin',
+            'name' => $name,
+            'last_name' => '-',
+            'gender' => 'masculino',
+            'email' => $email,
+            'password' => Hash::make($password),
+        ]);
+        $owner->forceFill(['rol_id' => 1, 'email_verified_at' => now()])->save();
+    }
+
+    /** Correo del dueño del negocio (primer administrador), o null si no se puede leer. */
+    public function ownerEmail(Tenant $tenant): ?string
+    {
+        try {
+            return $this->run($tenant, fn () => User::where('rol_id', 1)->orderBy('id')->value('email'));
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** Genera una contraseña nueva para el dueño del negocio y la devuelve (no se guarda en claro). */
+    public function resetOwnerPassword(Tenant $tenant): ?array
+    {
+        return $this->run($tenant, function () {
+            $owner = User::where('rol_id', 1)->orderBy('id')->first();
+            if (!$owner) {
+                return null;
+            }
+            $password = Str::password(14, symbols: false);
+            $owner->forceFill(['password' => Hash::make($password)])->save();
+            $owner->tokens()->delete(); // cierra sus sesiones con token
+            return ['email' => $owner->email, 'password' => $password];
+        });
+    }
+
+    /** Borra el negocio y TODOS sus datos (base de datos incluida). */
+    public function destroy(Tenant $tenant): void
+    {
+        $this->dropDatabase($tenant->database);
+        $tenant->delete();
     }
 
     private function databaseValue(string $name): string

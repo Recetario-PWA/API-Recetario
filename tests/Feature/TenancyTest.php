@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\SuperAdmin;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantManager;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
@@ -161,5 +164,148 @@ class TenancyTest extends TestCase
         $this->createTenant('taqueria', 'dueno@taqueria.test');
 
         $this->artisan('tenants:migrate')->assertSuccessful();
+    }
+
+    // ---------------------------------------------------------------
+    // Super admin (dominio central)
+    // ---------------------------------------------------------------
+
+    private const CENTRAL = 'https://admin.test.local';
+
+    private function superAdmin(): SuperAdmin
+    {
+        return SuperAdmin::create(['name' => 'Yo', 'email' => 'yo@plataforma.test', 'password' => 'clave-muy-larga-1']);
+    }
+
+    private function seedCode(string $email, string $code): void
+    {
+        Cache::put('central_code:' . sha1($email), ['hash' => Hash::make($code), 'tries' => 0], now()->addMinutes(10));
+    }
+
+    public function test_las_rutas_centrales_solo_existen_en_el_dominio_central(): void
+    {
+        $this->createTenant('panaderia', 'dueno@panaderia.test');
+
+        $this->getJson('https://panaderia.test.local/api/central/tenants')->assertNotFound();
+        $this->postJson('https://panaderia.test.local/api/central/auth/login', [])->assertNotFound();
+
+        $this->getJson(self::CENTRAL . '/api/app-mode')->assertOk()->assertJsonPath('data.mode', 'central');
+        $this->getJson('https://panaderia.test.local/api/app-mode')->assertOk()->assertJsonPath('data.mode', 'tenant');
+    }
+
+    public function test_sin_sesion_de_super_admin_no_se_administra_nada(): void
+    {
+        $this->getJson(self::CENTRAL . '/api/central/tenants')->assertUnauthorized();
+        $this->postJson(self::CENTRAL . '/api/central/tenants', ['name' => 'X'])->assertUnauthorized();
+        $this->getJson(self::CENTRAL . '/api/central/admins')->assertUnauthorized();
+    }
+
+    public function test_acceso_del_super_admin_con_contrasena_y_codigo(): void
+    {
+        config(['mail.default' => 'array', 'sanctum.stateful' => ['admin.test.local']]);
+        $this->superAdmin();
+        $headers = ['Referer' => self::CENTRAL];
+
+        $this->postJson(self::CENTRAL . '/api/central/auth/login', ['email' => 'yo@plataforma.test', 'password' => 'mala'])
+            ->assertUnauthorized();
+
+        $this->postJson(self::CENTRAL . '/api/central/auth/login', ['email' => 'yo@plataforma.test', 'password' => 'clave-muy-larga-1'])
+            ->assertOk();
+        $this->assertTrue(Cache::has('central_code:' . sha1('yo@plataforma.test')));
+
+        // El código se pide después de la contraseña; uno incorrecto no abre sesión
+        $this->seedCode('yo@plataforma.test', 'aB3dE');
+        $this->withHeaders($headers)->postJson(self::CENTRAL . '/api/central/auth/code', ['email' => 'yo@plataforma.test', 'code' => 'ab3de'])
+            ->assertStatus(422);
+        $this->assertGuest('superadmin');
+
+        $this->withHeaders($headers)->postJson(self::CENTRAL . '/api/central/auth/code', ['email' => 'yo@plataforma.test', 'code' => 'aB3dE'])
+            ->assertOk()->assertJsonPath('data.email', 'yo@plataforma.test');
+        $this->assertAuthenticated('superadmin');
+        $this->assertFalse(Cache::has('central_code:' . sha1('yo@plataforma.test')));
+    }
+
+    public function test_el_codigo_se_bloquea_tras_cinco_intentos(): void
+    {
+        config(['sanctum.stateful' => ['admin.test.local']]);
+        $this->superAdmin();
+        $this->seedCode('yo@plataforma.test', 'aB3dE');
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->withHeaders(['Referer' => self::CENTRAL])->postJson(self::CENTRAL . '/api/central/auth/code', ['email' => 'yo@plataforma.test', 'code' => 'xxxxx']);
+        }
+        // Ya no sirve ni el código correcto
+        $this->withHeaders(['Referer' => self::CENTRAL])->postJson(self::CENTRAL . '/api/central/auth/code', ['email' => 'yo@plataforma.test', 'code' => 'aB3dE'])
+            ->assertStatus(422);
+        $this->assertGuest('superadmin');
+    }
+
+    public function test_el_super_admin_da_de_alta_suspende_y_borra_negocios(): void
+    {
+        $this->actingAs($this->superAdmin(), 'superadmin');
+
+        $created = $this->postJson(self::CENTRAL . '/api/central/tenants', [
+            'name' => 'Pastelería Luna',
+            'slug' => 'luna',
+            'owner_email' => 'dueno@luna.test',
+            'owner_password' => 'secreto-123',
+        ])->assertCreated();
+        $id = $created->json('data.tenant.id');
+        $this->assertSame('secreto-123', $created->json('data.owner_password'));
+
+        // El negocio ya responde y tiene su dueño
+        $this->getJson('https://luna.test.local/api/categories')->assertOk();
+        $list = $this->getJson(self::CENTRAL . '/api/central/tenants')->assertOk();
+        $this->assertSame('dueno@luna.test', $list->json('data.0.owner_email'));
+
+        // Subdominio repetido, reservado o inválido
+        $this->postJson(self::CENTRAL . '/api/central/tenants', ['name' => 'X', 'slug' => 'luna', 'owner_email' => 'a@b.co'])->assertStatus(422);
+        $this->postJson(self::CENTRAL . '/api/central/tenants', ['name' => 'X', 'slug' => 'admin', 'owner_email' => 'a@b.co'])->assertStatus(422);
+        $this->postJson(self::CENTRAL . '/api/central/tenants', ['name' => 'X', 'slug' => 'Mala_Idea', 'owner_email' => 'a@b.co'])->assertStatus(422);
+
+        // Nueva contraseña para el dueño
+        $reset = $this->postJson(self::CENTRAL . "/api/central/tenants/$id/owner-password")->assertOk();
+        $this->assertSame('dueno@luna.test', $reset->json('data.email'));
+        $this->assertNotEmpty($reset->json('data.password'));
+
+        // Suspender: el subdominio deja de responder; reactivar lo devuelve
+        $this->putJson(self::CENTRAL . "/api/central/tenants/$id", ['active' => false])->assertOk();
+        $this->getJson('https://luna.test.local/api/categories')->assertNotFound();
+        $this->putJson(self::CENTRAL . "/api/central/tenants/$id", ['active' => true])->assertOk();
+        $this->getJson('https://luna.test.local/api/categories')->assertOk();
+
+        // Borrar pide escribir el subdominio
+        $this->deleteJson(self::CENTRAL . "/api/central/tenants/$id")->assertStatus(422);
+        $this->deleteJson(self::CENTRAL . "/api/central/tenants/$id", ['confirm' => 'luna'])->assertOk();
+        $this->assertSame(0, Tenant::count());
+        $this->assertFileDoesNotExist($this->dir . DIRECTORY_SEPARATOR . 'tenant_luna.sqlite');
+    }
+
+    public function test_administracion_de_super_admins(): void
+    {
+        $me = $this->superAdmin();
+        $this->actingAs($me, 'superadmin');
+
+        $other = $this->postJson(self::CENTRAL . '/api/central/admins', ['name' => 'Otro', 'email' => 'otro@plataforma.test', 'password' => 'clave-muy-larga-2'])
+            ->assertCreated();
+        $this->postJson(self::CENTRAL . '/api/central/admins', ['name' => 'Otro', 'email' => 'otro@plataforma.test', 'password' => 'clave-muy-larga-2'])->assertStatus(422);
+        $this->postJson(self::CENTRAL . '/api/central/admins', ['name' => 'Corto', 'email' => 'c@plataforma.test', 'password' => 'corta'])->assertStatus(422);
+
+        // No se puede borrar la propia cuenta, pero sí la de otro
+        $this->deleteJson(self::CENTRAL . '/api/central/admins/' . $me->id)->assertStatus(422);
+        $this->deleteJson(self::CENTRAL . '/api/central/admins/' . $other->json('data.id'))->assertOk();
+        $this->assertSame(1, SuperAdmin::count());
+    }
+
+    public function test_comando_superadmin_create(): void
+    {
+        $this->artisan('superadmin:create', ['email' => 'Yo@Plataforma.test', '--password' => 'clave-muy-larga-1'])->assertSuccessful();
+        $this->assertTrue(Hash::check('clave-muy-larga-1', SuperAdmin::first()->password));
+        $this->assertSame('yo@plataforma.test', SuperAdmin::first()->email);
+
+        $this->artisan('superadmin:create', ['email' => 'yo@plataforma.test', '--password' => 'otra-clave-larga-2'])->assertSuccessful();
+        $this->assertSame(1, SuperAdmin::count());
+
+        $this->artisan('superadmin:create', ['email' => 'x@y.test', '--password' => 'corta'])->assertFailed();
     }
 }

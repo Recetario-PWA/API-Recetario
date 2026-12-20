@@ -33,6 +33,9 @@ return [
     // Solo con SQLite (pruebas): carpeta donde se crean los archivos de cada negocio
     'sqlite_path' => env('TENANT_SQLITE_PATH', database_path()),
 
+    // Solo desarrollo local: escribe en el log el código de acceso del super admin (por si el correo no está configurado)
+    'log_central_codes' => (bool) env('TENANCY_LOG_CODES', false),
+
     // Subdominios que no se pueden asignar a un negocio
     'reserved' => ['www', 'admin', 'api', 'app', 'mail', 'smtp', 'ftp', 'ns1', 'ns2', 'static', 'cdn', 'panel', 'soporte', 'support'],
 ];

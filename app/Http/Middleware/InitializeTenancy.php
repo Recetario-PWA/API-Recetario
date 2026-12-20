@@ -21,7 +21,17 @@ class InitializeTenancy
     public function handle(Request $request, Closure $next): Response
     {
         // El chequeo interno de Caddy llega con el host del contenedor, no con el de un negocio
-        if (!config('tenancy.enabled') || $request->is('internal/*')) {
+        if ($request->is('internal/*')) {
+            return $next($request);
+        }
+
+        // La API de la plataforma (/api/central/*) solo existe en el dominio central.
+        // Se corta aquí, antes que cualquier otro middleware, para que en un negocio ni se note que existe.
+        if ($request->is('api/central/*') && !CentralOnly::isCentral($request)) {
+            return response()->json(['result' => false, 'msg' => 'No encontrado', 'data' => null], 404);
+        }
+
+        if (!config('tenancy.enabled')) {
             return $next($request);
         }
 

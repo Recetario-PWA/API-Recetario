@@ -30,6 +30,18 @@ class RouteServiceProvider extends ServiceProvider
             // Interno (lo llama Caddy): sin sesión ni middleware de grupo
             Route::get('internal/tls-check', \App\Http\Controllers\TlsCheckController::class);
 
+            // Qué se está sirviendo en este host: el panel lo usa para mostrar el menú de super admin o el del negocio
+            Route::middleware('api')->get('api/app-mode', fn (Request $request) => response()->json([
+                'result' => true,
+                'msg' => 'Modo.',
+                'data' => ['mode' => \App\Http\Middleware\CentralOnly::isCentral($request) ? 'central' : 'tenant'],
+            ]));
+
+            // Plataforma (super admin): solo en el dominio central
+            Route::middleware(['api', \App\Http\Middleware\CentralOnly::class])
+                ->prefix('api/central')
+                ->group(base_path('routes/central.php'));
+
             Route::middleware('api')
                 ->prefix('api')
                 ->group(base_path('routes/api.php'));
