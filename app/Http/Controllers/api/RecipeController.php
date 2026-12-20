@@ -244,7 +244,7 @@ class RecipeController extends Controller
         $validator = Validator::make($request->all(), [
             'title' => "sometimes|string|max:50|unique:recipes,title,{$id},id",
             'ingredients' => "sometimes|string|max:1000",
-            'instructions' => "sometimes|string|max:1000",
+            'instructions' => "sometimes|nullable|string|max:1000",
             'photo' => 'sometimes|image|mimes:jpeg,png,jpg,webp,svg|max:22048',
             'prep_time' => "sometimes|string|max:15",
             'servings' => "sometimes|nullable|integer|max:15",
@@ -320,7 +320,7 @@ class RecipeController extends Controller
         $receta->update([
             'title'        => $request->title        ?? $receta->title,
             'ingredients'  => $request->ingredients  ?? $receta->ingredients,
-            'instructions' => $request->instructions ?? $receta->instructions,
+            'instructions' => $request->has('instructions') ? (trim((string) $request->instructions) ?: '-') : $receta->instructions,
             'image_path'   => $url   ?? $receta->image_path,
             'prep_time' => $request->prep_time ? $request->prep_time . ' min' : $receta->prep_time,
             'servings'     => $request->servings     ?? $receta->servings,
