@@ -25,7 +25,8 @@ class CategoryController extends Controller
                 ->limit(1)])
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->each(fn ($category) => $category->cover = Recipe::relativeStorageUrl($category->cover));
 
         return response()->json([
             'result' => true,
