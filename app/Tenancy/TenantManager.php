@@ -200,7 +200,7 @@ class TenantManager
                 'slug' => $slug,
                 'name' => $name,
                 'database' => $database,
-                'trial_ends_at' => today()->addMonths($trialMonths ?? (int) config('tenancy.billing.trial_months')),
+                'trial_ends_at' => today()->addMonths($trialMonths ?? \App\Models\PlatformSetting::billing()['trial_months']),
                 'price' => $price,
                 'notes' => $notes,
             ]);

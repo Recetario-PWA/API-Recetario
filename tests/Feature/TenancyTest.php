@@ -327,6 +327,26 @@ class TenancyTest extends TestCase
         $this->getJson('https://cobros.test.local/api/categories')->assertNotFound();
     }
 
+    public function test_ajustes_globales_de_cobro(): void
+    {
+        $this->actingAs($this->superAdmin(), 'superadmin');
+
+        $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'semana', 'trial_months' => 1])->assertStatus(422);
+        $s = $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'month', 'trial_months' => 1])->assertOk();
+        $this->assertSame('month', $s->json('data.period'));
+        $this->assertEquals(100, $s->json('data.base_price'));
+
+        // Un negocio nuevo toma la prueba y el precio globales
+        $t = $this->postJson(self::CENTRAL . '/api/central/tenants', ['name' => 'Mes', 'slug' => 'mes', 'owner_email' => 'd@mes.test'])->assertCreated();
+        $this->assertSame(today()->addMonth()->toDateString(), $t->json('data.tenant.trial_ends_at'));
+        $this->assertEquals(100, $t->json('data.tenant.price'));
+
+        // Y cada pago cubre un mes
+        $id = $t->json('data.tenant.id');
+        $pay = $this->postJson(self::CENTRAL . "/api/central/tenants/$id/payments", ['amount' => 100, 'method' => 'efectivo'])->assertCreated();
+        $this->assertSame(today()->addMonth()->addDay()->addMonthNoOverflow()->subDay()->toDateString(), $pay->json('data.tenant.paid_until'));
+    }
+
     public function test_administracion_de_super_admins(): void
     {
         $me = $this->superAdmin();

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\central;
 
 use App\Http\Controllers\Controller;
+use App\Models\PlatformSetting;
 use App\Models\Tenant;
 use App\Models\TenantPayment;
 use Carbon\Carbon;
@@ -43,11 +44,35 @@ class CentralBillingController extends Controller
             'expiring_soon' => $soon,
             'revenue_year' => (float) $year,
             'revenue_month' => (float) $month,
-            'base_price' => (float) config('tenancy.billing.price'),
-            'trial_months' => (int) config('tenancy.billing.trial_months'),
+            'base_price' => PlatformSetting::billing()['price'],
+            'period' => PlatformSetting::billing()['period'],
+            'trial_months' => PlatformSetting::billing()['trial_months'],
             'grace_days' => (int) config('tenancy.billing.grace_days'),
             'enforced' => (bool) config('tenancy.billing.enforce'),
         ]);
+    }
+
+    /** Ajustes globales: precio, cobro anual o mensual y meses de prueba. */
+    public function updateSettings(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'price' => 'required|numeric|min:0|max:99999',
+            'period' => 'required|in:year,month',
+            'trial_months' => 'required|integer|min:0|max:24',
+        ], [
+            'price.required' => 'Escribe el precio.',
+            'price.numeric' => 'El precio debe ser un número.',
+            'period.in' => 'Elige si el cobro es anual o mensual.',
+            'trial_months.required' => 'Escribe los meses de prueba (0 para no dar prueba).',
+            'trial_months.integer' => 'Los meses de prueba deben ser un número entero.',
+        ]);
+        if ($validator->fails()) {
+            return $this->fail('Errores de validación.', 422, $validator->errors());
+        }
+
+        PlatformSetting::saveBilling((float) $request->price, $request->period, (int) $request->trial_months);
+
+        return $this->summary();
     }
 
     public function payments(int $id): JsonResponse
@@ -90,7 +115,7 @@ class CentralBillingController extends Controller
                 ->max();
             // El año empieza al día siguiente del último día con servicio
             $start = $start->isSameDay(today()) && !$tenant->paid_until && !$tenant->trial_ends_at ? today() : $start->copy()->addDay();
-            $end = $start->copy()->addYear()->subDay();
+            $end = (PlatformSetting::billing()['period'] === 'month' ? $start->copy()->addMonthNoOverflow() : $start->copy()->addYear())->subDay();
 
             $payment = $tenant->payments()->create([
                 'amount' => $request->amount,

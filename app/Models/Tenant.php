@@ -76,6 +76,6 @@ class Tenant extends Model
 
     public function effectivePrice(): float
     {
-        return (float) ($this->price ?? config('tenancy.billing.price'));
+        return (float) ($this->price ?? PlatformSetting::billing()['price']);
     }
 }

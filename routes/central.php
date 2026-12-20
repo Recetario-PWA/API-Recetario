@@ -28,6 +28,7 @@ Route::middleware('auth:superadmin')->group(function () {
     Route::delete('tenants/{id}', [CentralTenantController::class, 'destroy'])->whereNumber('id');
 
     Route::get('summary', [CentralBillingController::class, 'summary']);
+    Route::put('billing-settings', [CentralBillingController::class, 'updateSettings']);
     Route::get('tenants/{id}/payments', [CentralBillingController::class, 'payments'])->whereNumber('id');
     Route::post('tenants/{id}/payments', [CentralBillingController::class, 'addPayment'])->whereNumber('id');
     Route::delete('tenants/{id}/payments/{paymentId}', [CentralBillingController::class, 'deletePayment'])->whereNumber(['id', 'paymentId']);
