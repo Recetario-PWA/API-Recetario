@@ -341,6 +341,11 @@ class TenancyTest extends TestCase
         $this->assertSame(today()->addMonth()->toDateString(), $t->json('data.tenant.trial_ends_at'));
         $this->assertEquals(100, $t->json('data.tenant.price'));
 
+        // Cambiar la prueba global actualiza a los negocios existentes que no han pagado
+        $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'month', 'trial_months' => 2])->assertOk();
+        $this->assertSame(today()->addMonthsNoOverflow(2)->toDateString(), Tenant::where('slug', 'mes')->first()->trial_ends_at->toDateString());
+        $this->putJson(self::CENTRAL . '/api/central/billing-settings', ['price' => 100, 'period' => 'month', 'trial_months' => 1])->assertOk();
+
         // Y cada pago cubre un mes
         $id = $t->json('data.tenant.id');
         $pay = $this->postJson(self::CENTRAL . "/api/central/tenants/$id/payments", ['amount' => 100, 'method' => 'efectivo'])->assertCreated();

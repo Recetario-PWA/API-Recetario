@@ -72,6 +72,15 @@ class CentralBillingController extends Controller
 
         PlatformSetting::saveBilling((float) $request->price, $request->period, (int) $request->trial_months);
 
+        // Los negocios que aún no han pagado nada se ajustan a la nueva prueba: alta + meses de prueba.
+        // Los que ya pagaron conservan sus fechas.
+        foreach (Tenant::whereNull('paid_until')->get() as $tenant) {
+            if ($tenant->payments()->exists()) {
+                continue;
+            }
+            $tenant->update(['trial_ends_at' => Carbon::parse($tenant->created_at)->startOfDay()->addMonthsNoOverflow((int) $request->trial_months)->toDateString()]);
+        }
+
         return $this->summary();
     }
 
