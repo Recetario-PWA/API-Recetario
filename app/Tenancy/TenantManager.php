@@ -51,7 +51,14 @@ class TenantManager
             return null;
         }
 
-        return Tenant::query()->where('slug', $slug)->where('active', true)->first();
+        $tenant = Tenant::query()->where('slug', $slug)->where('active', true)->first();
+
+        // Con el cobro activado, un negocio vencido (pasada la gracia) deja de abrir hasta que se registre su pago
+        if ($tenant && config('tenancy.billing.enforce') && $tenant->pastGrace()) {
+            return null;
+        }
+
+        return $tenant;
     }
 
     /** A partir de aquí, todas las consultas van a la base del negocio. */
@@ -163,8 +170,16 @@ class TenantManager
      * @return array{tenant: Tenant, owner_email: ?string, owner_password: ?string}
      * @throws InvalidArgumentException si el subdominio o el correo no son válidos o ya existen
      */
-    public function provision(string $slug, string $name, ?string $ownerEmail = null, string $ownerName = 'Administrador', ?string $ownerPassword = null): array
-    {
+    public function provision(
+        string $slug,
+        string $name,
+        ?string $ownerEmail = null,
+        string $ownerName = 'Administrador',
+        ?string $ownerPassword = null,
+        ?int $trialMonths = null,
+        ?float $price = null,
+        ?string $notes = null,
+    ): array {
         $slug = strtolower($slug);
         self::validateSlug($slug);
 
@@ -181,7 +196,14 @@ class TenantManager
 
         try {
             $this->createDatabase($database);
-            $tenant = Tenant::create(['slug' => $slug, 'name' => $name, 'database' => $database]);
+            $tenant = Tenant::create([
+                'slug' => $slug,
+                'name' => $name,
+                'database' => $database,
+                'trial_ends_at' => today()->addMonths($trialMonths ?? (int) config('tenancy.billing.trial_months')),
+                'price' => $price,
+                'notes' => $notes,
+            ]);
             $this->migrate($tenant);
 
             $this->run($tenant, function () use ($ownerEmail, $ownerName, $ownerPassword, &$password) {

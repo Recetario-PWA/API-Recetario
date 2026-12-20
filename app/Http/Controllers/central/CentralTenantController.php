@@ -20,7 +20,7 @@ class CentralTenantController extends Controller
 
     public function index(): JsonResponse
     {
-        $list = Tenant::orderBy('name')->get()->map(fn (Tenant $t) => $this->present($t, true));
+        $list = Tenant::orderBy('name')->get()->map(fn (Tenant $t) => self::present($t, $this->tenants->ownerEmail($t)));
 
         return $this->ok('Negocios.', $list);
     }
@@ -33,12 +33,16 @@ class CentralTenantController extends Controller
             'owner_email' => 'required|email|max:255',
             'owner_name' => 'sometimes|nullable|string|max:80',
             'owner_password' => 'sometimes|nullable|string|min:8|max:100',
+            'trial_months' => 'sometimes|nullable|integer|min:0|max:24',
+            'price' => 'sometimes|nullable|numeric|min:0|max:99999',
+            'notes' => 'sometimes|nullable|string|max:1000',
         ], [
             'name.required' => 'Escribe el nombre del negocio.',
             'slug.required' => 'Escribe el subdominio.',
             'owner_email.required' => 'Escribe el correo del dueño.',
             'owner_email.email' => 'El correo del dueño no es válido.',
             'owner_password.min' => 'La contraseña debe tener al menos 8 caracteres.',
+            'trial_months.integer' => 'Los meses de prueba deben ser un número entero.',
         ]);
         if ($validator->fails()) {
             return $this->fail('Errores de validación.', 422, $validator->errors());
@@ -51,6 +55,9 @@ class CentralTenantController extends Controller
                 $request->owner_email,
                 $request->owner_name ?: 'Administrador',
                 $request->owner_password ?: null,
+                $request->filled('trial_months') ? (int) $request->trial_months : null,
+                $request->filled('price') ? (float) $request->price : null,
+                $request->notes ?: null,
             );
         } catch (InvalidArgumentException $e) {
             return $this->fail($e->getMessage(), 422, ['slug' => [$e->getMessage()]]);
@@ -60,7 +67,7 @@ class CentralTenantController extends Controller
         }
 
         return $this->ok('Negocio creado.', [
-            'tenant' => $this->present($result['tenant']),
+            'tenant' => self::present($result['tenant']),
             // Única vez que se muestra la contraseña del dueño
             'owner_email' => $result['owner_email'],
             'owner_password' => $result['owner_password'],
@@ -77,6 +84,13 @@ class CentralTenantController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'sometimes|string|max:80',
             'active' => 'sometimes|boolean',
+            'price' => 'sometimes|nullable|numeric|min:0|max:99999',
+            'notes' => 'sometimes|nullable|string|max:1000',
+            'trial_ends_at' => 'sometimes|nullable|date_format:Y-m-d',
+            'paid_until' => 'sometimes|nullable|date_format:Y-m-d',
+        ], [
+            'trial_ends_at.date_format' => 'La fecha de fin de prueba no es válida.',
+            'paid_until.date_format' => 'La fecha de "pagado hasta" no es válida.',
         ]);
         if ($validator->fails()) {
             return $this->fail('Errores de validación.', 422, $validator->errors());
@@ -84,7 +98,7 @@ class CentralTenantController extends Controller
 
         $tenant->update($validator->validated());
 
-        return $this->ok('Negocio actualizado.', $this->present($tenant));
+        return $this->ok('Negocio actualizado.', self::present($tenant->fresh()));
     }
 
     public function resetOwnerPassword(int $id): JsonResponse
@@ -128,7 +142,7 @@ class CentralTenantController extends Controller
         return $this->ok('Negocio eliminado.');
     }
 
-    private function present(Tenant $tenant, bool $withOwner = false): array
+    public static function present(Tenant $tenant, ?string $ownerEmail = null): array
     {
         return [
             'id' => $tenant->id,
@@ -136,8 +150,16 @@ class CentralTenantController extends Controller
             'name' => $tenant->name,
             'active' => $tenant->active,
             'url' => 'https://' . $tenant->slug . '.' . config('tenancy.base_domain'),
-            'owner_email' => $withOwner ? $this->tenants->ownerEmail($tenant) : null,
+            'owner_email' => $ownerEmail,
             'created_at' => $tenant->created_at,
+            // Suscripción
+            'status' => $tenant->subscriptionStatus(),
+            'trial_ends_at' => $tenant->trial_ends_at?->toDateString(),
+            'paid_until' => $tenant->paid_until?->toDateString(),
+            'days_left' => $tenant->daysLeft(),
+            'price' => $tenant->effectivePrice(),
+            'custom_price' => $tenant->price !== null,
+            'notes' => $tenant->notes,
         ];
     }
 

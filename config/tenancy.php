@@ -33,6 +33,21 @@ return [
     // Solo con SQLite (pruebas): carpeta donde se crean los archivos de cada negocio
     'sqlite_path' => env('TENANT_SQLITE_PATH', database_path()),
 
+    /*
+    | Suscripción: un solo plan sin límites. Prueba gratis y después un pago anual.
+    | - price: precio base por año (cada negocio puede tener uno propio).
+    | - trial_months: meses de prueba al dar de alta un negocio.
+    | - grace_days: días de gracia después de vencer.
+    | - enforce: si es true, al pasar la gracia el negocio deja de abrir (como suspendido). Apagado por defecto:
+    |   primero se revisa a mano en el panel quién está vencido.
+    */
+    'billing' => [
+        'price' => (float) env('TENANCY_PRICE_YEAR', 350),
+        'trial_months' => (int) env('TENANCY_TRIAL_MONTHS', 3),
+        'grace_days' => (int) env('TENANCY_GRACE_DAYS', 15),
+        'enforce' => (bool) env('TENANCY_ENFORCE_BILLING', false),
+    ],
+
     // Solo desarrollo local: escribe en el log el código de acceso del super admin (por si el correo no está configurado)
     'log_central_codes' => (bool) env('TENANCY_LOG_CODES', false),
 

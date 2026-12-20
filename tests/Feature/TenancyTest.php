@@ -281,6 +281,52 @@ class TenancyTest extends TestCase
         $this->assertFileDoesNotExist($this->dir . DIRECTORY_SEPARATOR . 'tenant_luna.sqlite');
     }
 
+    public function test_suscripcion_prueba_pagos_y_resumen(): void
+    {
+        $this->actingAs($this->superAdmin(), 'superadmin');
+
+        $created = $this->postJson(self::CENTRAL . '/api/central/tenants', [
+            'name' => 'Cobros', 'slug' => 'cobros', 'owner_email' => 'd@cobros.test', 'trial_months' => 3,
+        ])->assertCreated();
+        $id = $created->json('data.tenant.id');
+
+        // Nace en prueba, con el precio base
+        $this->assertSame('trial', $created->json('data.tenant.status'));
+        $this->assertEquals(350, $created->json('data.tenant.price'));
+        $this->assertSame(today()->addMonths(3)->toDateString(), $created->json('data.tenant.trial_ends_at'));
+
+        $summary = $this->getJson(self::CENTRAL . '/api/central/summary')->assertOk();
+        $this->assertSame(1, $summary->json('data.trial'));
+
+        // Un pago suma un año a partir del fin de la prueba
+        $pay = $this->postJson(self::CENTRAL . "/api/central/tenants/$id/payments", ['amount' => 350, 'method' => 'transferencia'])->assertCreated();
+        $this->assertSame('active', $pay->json('data.tenant.status'));
+        $expected = today()->addMonths(3)->addDay()->addYear()->subDay()->toDateString();
+        $this->assertSame($expected, $pay->json('data.tenant.paid_until'));
+
+        $summary = $this->getJson(self::CENTRAL . '/api/central/summary');
+        $this->assertSame(1, $summary->json('data.active'));
+        $this->assertEquals(350, $summary->json('data.revenue_year'));
+        $this->getJson(self::CENTRAL . "/api/central/tenants/$id/payments")->assertOk()->assertJsonCount(1, 'data');
+
+        // Validación
+        $this->postJson(self::CENTRAL . "/api/central/tenants/$id/payments", ['amount' => 'x', 'method' => 'bitcoin'])->assertStatus(422);
+
+        // Borrar el pago devuelve el negocio a su estado de prueba
+        $paymentId = $pay->json('data.payment.id');
+        $this->deleteJson(self::CENTRAL . "/api/central/tenants/$id/payments/$paymentId")->assertOk();
+        $this->assertSame('trial', Tenant::find($id)->subscriptionStatus());
+
+        // Vencido: sin prueba ni pago
+        $this->putJson(self::CENTRAL . "/api/central/tenants/$id", ['trial_ends_at' => today()->subDay()->toDateString()])->assertOk();
+        $this->assertSame('expired', Tenant::find($id)->subscriptionStatus());
+        // Con el cobro apagado, un negocio vencido sigue funcionando
+        $this->getJson('https://cobros.test.local/api/categories')->assertOk();
+        // Con el cobro encendido y fuera de gracia, deja de responder
+        config(['tenancy.billing.enforce' => true, 'tenancy.billing.grace_days' => 0]);
+        $this->getJson('https://cobros.test.local/api/categories')->assertNotFound();
+    }
+
     public function test_administracion_de_super_admins(): void
     {
         $me = $this->superAdmin();

@@ -98,6 +98,20 @@ Route::middleware(['auth:sanctum'])->group(function(){
 
         Route::put('settings', [SettingController::class, 'update']);
 
+        // Estado de la suscripción del negocio (aviso en el panel del dueño)
+        Route::get('subscription', function () {
+            $tenant = app(\App\Tenancy\TenantManager::class)->current();
+            if (!$tenant) {
+                return response()->json(['result' => true, 'msg' => 'Sin suscripción.', 'data' => null]);
+            }
+            return response()->json(['result' => true, 'msg' => 'Suscripción.', 'data' => [
+                'status' => $tenant->subscriptionStatus(),
+                'ends_at' => $tenant->endsAt()?->toDateString(),
+                'days_left' => $tenant->daysLeft(),
+                'price' => $tenant->effectivePrice(),
+            ]]);
+        });
+
         // Pedidos: el negocio los ve y los marca (pendiente, confirmado, completado, cancelado)
         Route::get('orders', [OrderController::class, 'index']);
         Route::patch('orders/{id}/status', [OrderController::class, 'updateStatus'])->where('id', '[0-9]+');
