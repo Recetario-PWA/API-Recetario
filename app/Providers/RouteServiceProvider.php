@@ -27,6 +27,9 @@ class RouteServiceProvider extends ServiceProvider
         $this->configureRateLimiting();
 
         $this->routes(function () {
+            // Interno (lo llama Caddy): sin sesión ni middleware de grupo
+            Route::get('internal/tls-check', \App\Http\Controllers\TlsCheckController::class);
+
             Route::middleware('api')
                 ->prefix('api')
                 ->group(base_path('routes/api.php'));
