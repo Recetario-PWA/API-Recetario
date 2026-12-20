@@ -5,7 +5,9 @@ namespace App\Http\Controllers\api;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class SettingController extends Controller
 {
@@ -28,6 +30,12 @@ class SettingController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'business_name' => 'sometimes|string|max:80',
+            // Imagen de marca: color #RRGGBB, logo y favicon (archivos) o su eliminación
+            'primary_color' => ['sometimes', 'nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'logo' => 'sometimes|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'favicon' => 'sometimes|file|mimes:png,ico,webp,svg|max:512',
+            'remove_logo' => 'sometimes|boolean',
+            'remove_favicon' => 'sometimes|boolean',
             // Solo dígitos con lada de país (ej. 5215512345678); se aceptan espacios, + y guiones al escribirlo
             'whatsapp_number' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^\+?[0-9\s\-]{10,20}$/'],
             'ordering_enabled' => 'sometimes|boolean',
@@ -37,6 +45,11 @@ class SettingController extends Controller
             'dine_in_enabled' => 'sometimes|boolean',
             'tables_count' => 'sometimes|integer|min:0|max:500',
         ], [
+            'primary_color.regex' => 'El color debe tener el formato #RRGGBB.',
+            'logo.image' => 'El logo debe ser una imagen (jpg, png o webp).',
+            'logo.max' => 'El logo no puede pesar más de 2 MB.',
+            'favicon.mimes' => 'El favicon debe ser png, ico, webp o svg.',
+            'favicon.max' => 'El favicon no puede pesar más de 512 KB.',
             'whatsapp_number.regex' => 'El número de WhatsApp no es válido. Incluye la lada del país, por ejemplo 5215512345678.',
             'delivery_fee.numeric' => 'El costo de envío debe ser un número.',
             'tables_count.integer' => 'El número de mesas debe ser un entero.',
@@ -59,6 +72,33 @@ class SettingController extends Controller
         {
             $data['whatsapp_number'] = preg_replace('/\D/', '', $data['whatsapp_number']);
         }
+
+        // Archivos de marca: se guardan con nombre aleatorio y se borra el anterior
+        $disk = Storage::disk(config('filesystems.recipes_disk'));
+        foreach(['logo' => 'logo_path', 'favicon' => 'favicon_path'] as $field => $column)
+        {
+            $remove = $request->boolean('remove_' . $field);
+            if($request->hasFile($field))
+            {
+                $file = $request->file($field);
+                $new = $file->storeAs('branding', $field . '_' . Str::random(16) . '.' . $file->getClientOriginalExtension(), config('filesystems.recipes_disk'));
+            }
+            elseif($remove)
+            {
+                $new = null;
+            }
+            else
+            {
+                continue;
+            }
+
+            if($setting->{$column})
+            {
+                $disk->delete($setting->{$column});
+            }
+            $data[$column] = $new;
+        }
+        unset($data['logo'], $data['favicon'], $data['remove_logo'], $data['remove_favicon']);
 
         $setting->update($data);
 
