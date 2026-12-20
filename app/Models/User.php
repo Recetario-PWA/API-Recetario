@@ -49,6 +49,8 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'is_owner' => 'boolean',
+        'must_change_password' => 'boolean',
     ];
 
     public function recipes(): HasMany

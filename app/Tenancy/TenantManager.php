@@ -242,7 +242,8 @@ class TenantManager
             'email' => $email,
             'password' => Hash::make($password),
         ]);
-        $owner->forceFill(['rol_id' => 1, 'email_verified_at' => now()])->save();
+        // El dueño debe cambiar la contraseña que le dio el super admin en su primer acceso
+        $owner->forceFill(['rol_id' => 1, 'email_verified_at' => now(), 'is_owner' => true, 'must_change_password' => true])->save();
     }
 
     /** Correo del dueño del negocio (primer administrador), o null si no se puede leer. */
@@ -264,7 +265,7 @@ class TenantManager
                 return null;
             }
             $password = Str::password(14, symbols: false);
-            $owner->forceFill(['password' => Hash::make($password)])->save();
+            $owner->forceFill(['password' => Hash::make($password), 'must_change_password' => true])->save();
             $owner->tokens()->delete(); // cierra sus sesiones con token
             return ['email' => $owner->email, 'password' => $password];
         });

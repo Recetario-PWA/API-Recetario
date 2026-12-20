@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\api\AccountController;
 use App\Http\Controllers\api\AuthController;
+use App\Http\Controllers\api\TeamController;
 use App\Http\Controllers\api\BeamsAuthController;
 use App\Http\Controllers\api\CategoryController;
 use App\Http\Controllers\api\CouponController;
@@ -28,7 +30,10 @@ use Laravel\Sanctum\PersonalAccessToken;
 | be assigned to the "api" middleware group. Make something great!
 |
 */
-Route::post('login-prueba', [AuthController::class, 'loginPrueba']);
+// Atajo de desarrollo: entrega un token a CUALQUIER correo sin contraseña. Jamás fuera de local/pruebas.
+if (app()->environment('local', 'testing')) {
+    Route::post('login-prueba', [AuthController::class, 'loginPrueba']);
+}
 
 Route::prefix('auth')->controller(AuthController::class)->group(function(){
     Route::post('register', 'register');
@@ -97,6 +102,14 @@ Route::middleware(['auth:sanctum'])->group(function(){
         });
 
         Route::put('settings', [SettingController::class, 'update']);
+
+        // Mi cuenta (nombre y contraseña) y equipo del negocio
+        Route::put('account/profile', [AccountController::class, 'updateProfile']);
+        Route::put('account/password', [AccountController::class, 'changePassword']);
+        Route::get('team', [TeamController::class, 'index']);
+        Route::post('team', [TeamController::class, 'store']);
+        Route::post('team/{id}/reset-password', [TeamController::class, 'resetPassword'])->where('id', '[0-9]+');
+        Route::delete('team/{id}', [TeamController::class, 'destroy'])->where('id', '[0-9]+');
 
         // Estado de la suscripción del negocio (aviso en el panel del dueño)
         Route::get('subscription', function () {

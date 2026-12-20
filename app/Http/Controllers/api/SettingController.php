@@ -38,6 +38,14 @@ class SettingController extends Controller
             'remove_favicon' => 'sometimes|boolean',
             // Solo dígitos con lada de país (ej. 5215512345678); se aceptan espacios, + y guiones al escribirlo
             'whatsapp_number' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^\+?[0-9\s\-]{10,20}$/'],
+            // Datos del negocio (se muestran a los clientes)
+            'description' => 'sometimes|nullable|string|max:300',
+            'address' => 'sometimes|nullable|string|max:200',
+            'phone' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^\+?[0-9\s\-()]{7,20}$/'],
+            'business_email' => 'sometimes|nullable|email|max:120',
+            'schedule' => 'sometimes|nullable|string|max:300',
+            'instagram' => ['sometimes', 'nullable', 'string', 'max:80', 'regex:/^@?[A-Za-z0-9._]+$/'],
+            'facebook' => 'sometimes|nullable|string|max:120',
             'ordering_enabled' => 'sometimes|boolean',
             'pickup_enabled' => 'sometimes|boolean',
             'delivery_enabled' => 'sometimes|boolean',
@@ -51,6 +59,9 @@ class SettingController extends Controller
             'favicon.mimes' => 'El favicon debe ser png, ico, webp o svg.',
             'favicon.max' => 'El favicon no puede pesar más de 512 KB.',
             'whatsapp_number.regex' => 'El número de WhatsApp no es válido. Incluye la lada del país, por ejemplo 5215512345678.',
+            'phone.regex' => 'El teléfono no es válido.',
+            'business_email.email' => 'El correo del negocio no es válido.',
+            'instagram.regex' => 'El usuario de Instagram solo puede tener letras, números, puntos y guiones bajos.',
             'delivery_fee.numeric' => 'El costo de envío debe ser un número.',
             'tables_count.integer' => 'El número de mesas debe ser un entero.',
         ]);
@@ -101,6 +112,12 @@ class SettingController extends Controller
         unset($data['logo'], $data['favicon'], $data['remove_logo'], $data['remove_favicon']);
 
         $setting->update($data);
+
+        // El nombre del negocio también se ve en la lista del super admin: se mantiene igual en la base central
+        if(!empty($data['business_name']) && config('tenancy.enabled'))
+        {
+            app(\App\Tenancy\TenantManager::class)->current()?->update(['name' => $data['business_name']]);
+        }
 
         return response()->json([
             'result' => true,

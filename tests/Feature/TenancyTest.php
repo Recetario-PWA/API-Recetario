@@ -371,6 +371,55 @@ class TenancyTest extends TestCase
         $this->assertArrayNotHasKey('error', $m->json('data.tenants.0'));
     }
 
+    public function test_dueno_equipo_cuenta_y_datos_del_negocio(): void
+    {
+        $this->actingAs($this->superAdmin(), 'superadmin');
+        $this->postJson(self::CENTRAL . '/api/central/tenants', ['name' => 'Taller', 'slug' => 'taller', 'owner_email' => 'dueno@taller.test', 'owner_password' => 'Inicial-123'])->assertCreated();
+        $manager = app(TenantManager::class);
+        $tenant = Tenant::where('slug', 'taller')->first();
+        $owner = $manager->run($tenant, fn () => User::where('email', 'dueno@taller.test')->first());
+        $this->assertTrue($owner->is_owner);
+        $this->assertTrue($owner->must_change_password);
+
+        $host = 'https://taller.test.local/api';
+        $this->actingAs($owner, 'sanctum');
+
+        // Contraseña: la actual debe ser correcta, la nueva fuerte y distinta
+        $this->putJson("$host/account/password", ['current_password' => 'mala', 'password' => 'Nueva-clave1', 'password_confirmation' => 'Nueva-clave1'])->assertStatus(422);
+        $this->putJson("$host/account/password", ['current_password' => 'Inicial-123', 'password' => 'debil', 'password_confirmation' => 'debil'])->assertStatus(422);
+        $ok = $this->putJson("$host/account/password", ['current_password' => 'Inicial-123', 'password' => 'Nueva-clave1', 'password_confirmation' => 'Nueva-clave1'])->assertOk();
+        $this->assertFalse($ok->json('data.must_change_password'));
+        $this->putJson("$host/account/profile", ['name' => 'Rosa', 'last_name' => 'Pérez'])->assertOk()->assertJsonPath('data.name', 'Rosa');
+
+        // Datos del negocio; el nombre se refleja en la lista del super admin
+        $this->putJson("$host/settings", ['business_name' => 'Taller Rosa', 'address' => 'Calle 1', 'phone' => '871 123 4567', 'instagram' => '@tallerrosa', 'schedule' => 'L-V 9 a 6'])->assertOk()
+            ->assertJsonPath('data.address', 'Calle 1');
+        $this->putJson("$host/settings", ['business_email' => 'no-es-correo'])->assertStatus(422);
+        $this->assertSame('Taller Rosa', Tenant::where('slug', 'taller')->value('name'));
+
+        // Equipo: el dueño agrega un ayudante con contraseña temporal
+        $added = $this->postJson("$host/team", ['name' => 'Luis', 'email' => 'luis@taller.test'])->assertCreated();
+        $tempPassword = $added->json('data.password');
+        $this->assertNotEmpty($tempPassword);
+        $this->postJson("$host/team", ['name' => 'Otro', 'email' => 'luis@taller.test'])->assertStatus(422);
+        $this->getJson("$host/team")->assertOk()->assertJsonCount(2, 'data');
+
+        // El ayudante administra el menú pero no el equipo, y debe cambiar su contraseña
+        $helper = $manager->run($tenant, fn () => User::where('email', 'luis@taller.test')->first());
+        $this->assertTrue($helper->must_change_password);
+        $this->assertFalse($helper->is_owner);
+        $this->actingAs($helper, 'sanctum');
+        $this->getJson("$host/team")->assertForbidden();
+        $this->postJson("$host/team", ['name' => 'X', 'email' => 'x@taller.test'])->assertForbidden();
+        $this->putJson("$host/account/password", ['current_password' => $tempPassword, 'password' => 'Mi-clave-nueva1', 'password_confirmation' => 'Mi-clave-nueva1'])->assertOk();
+
+        // El dueño puede reiniciar y quitar al ayudante, pero no quitarse a sí mismo
+        $this->actingAs($owner->fresh(), 'sanctum');
+        $this->postJson("$host/team/{$helper->id}/reset-password")->assertOk();
+        $this->deleteJson("$host/team/{$owner->id}")->assertNotFound();
+        $this->deleteJson("$host/team/{$helper->id}")->assertOk()->assertJsonCount(1, 'data');
+    }
+
     public function test_administracion_de_super_admins(): void
     {
         $me = $this->superAdmin();

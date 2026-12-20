@@ -20,6 +20,13 @@ class Setting extends Model
         'delivery_fee',
         'dine_in_enabled',
         'tables_count',
+        'description',
+        'address',
+        'phone',
+        'business_email',
+        'schedule',
+        'instagram',
+        'facebook',
     ];
 
     protected $casts = [
